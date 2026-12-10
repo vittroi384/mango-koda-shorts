@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% from "_m.html" import chip %}
+{% block title %}일정{% endblock %}
+{% block bodyclass %}page-schedule{% endblock %}
+{% block main %}
+{% set iq = ('&item=' ~ quote(pick.id)) if pick else '' %}
+{% if pick %}<div class="rv-head"><a href="/item/{{ quote(pick.id) }}" class="back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>검수 화면</a></div>{% endif %}
+<div class="page-row">
+  <h1 class="page-h">일정</h1>
+  <nav class="seg seg-nav" aria-label="보기">
+    <a href="/schedule" {% if view == 'line' %}aria-current="page"{% endif %}>채널별 줄</a>
+    <a href="/schedule?view=week{{ iq }}" {% if view == 'week' %}aria-current="page"{% endif %}>7일 칸</a>
+  </nav>
+</div>
+
+{% if view == 'line' %}
+<p class="lede muted">[줄에 넣기]한 영상은 채널 간격대로 자동 예약되고, 공개 {{ ahead_h }}시간 전에 유튜브로 올라감. 손으로 시각을 정한 영상도 같은 줄에 보임.</p>
+<div class="lanes">
+  {% for l in lanes %}{% set s = l.s %}{% set ch = l.ch %}
+  <section class="lane box" aria-labelledby="ln-{{ ch.id }}">
+    <header class="lane-h">
+      <h2 class="box-h" id="ln-{{ ch.id }}">{{ ch.title }}</h2>
+      <span class="lane-stock num {{ 'tone-warn' if s.low and s.count else 'muted' }}">{% if s.count %}줄 {{ s.count }}편 · 약 {{ '%.1f'|format(s.days) }}일치{% else %}줄 비었음{% endif %}</span>
+    </header>
+    {% if s.count and s.low %}<p class="note-warn small">재고가 {{ low_h }}시간 밑. <a href="/#make">더 만들기</a></p>{% endif %}
+
+    <details class="fold rule-fold">
+      <summary><span class="fold-h">{{ s.interval|int }}시간 간격, {{ s.anchor }} 시작</span><span class="fold-sub muted">바꾸기</span><svg class="i fold-chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <form method="post" action="/stock" class="stock-rule fold-body">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="channel" value="{{ ch.id }}"><input type="hidden" name="action" value="rule">
+        <fieldset class="seg" aria-label="{{ ch.title }} 올리는 간격">
+          {% for h in intervals %}
+          <label><input type="radio" name="hours" value="{{ h }}" {% if s.interval == h %}checked{% endif %}><span>{{ h }}시간</span></label>
+          {% endfor %}
+        </fieldset>
+        <label class="stock-start"><span>시작 시각</span><input type="time" name="start" value="{{ s.anchor }}" step="300"><span class="tz">KST</span></label>
+        <button class="btn btn-primary">적용</button>
+        <p class="hint"><span>예: 12시간, 19:00 이면 매일 07:00·19:00. 바꾸면 줄 전체 시각이 다시 매겨짐</span></p>
+      </form>
+    </details>
+
+    {% if l.days %}
+    {% if s.count > 1 %}<p class="muted small drag-hint">줄에 있는 편은 끌어서 순서를 바꿀 수 있음</p>{% endif %}
+    <ol class="tl" data-csrf="{{ csrf }}">
+      {% for d in l.days %}
+      <li class="tl-day">
+        <h3 class="tl-dh"><span class="num">{{ d.label }}</span> {{ d.wd }}{% if d.today %}<em>오늘</em>{% elif d.tomorrow %}<em class="tmr">내일</em>{% endif %}</h3>
+        <ol class="tl-rows">
+          {% for x in d.rows %}{% set r = x.it %}
+          <li class="tl-row{{ ' is-queued' if x.queued else '' }}"{% if x.queued %} draggable="true" data-id="{{ r.id }}" data-lane="{{ ch.id }}"{% endif %}>
+            <span class="tl-when num"><b>{{ fmt(x.t, false) if x.t else '-' }}</b>{% if x.t %}<small>ET {{ et(x.t) }}</small>{% endif %}</span>
+            <span class="tl-body">
+              <a class="tl-title" href="/item/{{ quote(r.id) }}">{{ r.title or r.id }}</a>
+              <span class="tl-st">{% if x.queued %}<span class="chip st-queued"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>줄</span>{% else %}{{ chip(r.state, label) }}{% if r.publish_mode != 'schedule' %}<span class="muted small">바로 공개</span>{% endif %}{% endif %}</span>
+            </span>
+            {% if x.queued %}
+            <form method="post" action="/stock" class="tl-btns"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ r.id }}">
+              <button class="icon-btn" name="action" value="up" {% if x.first %}disabled{% endif %} aria-label="{{ r.title }} 앞으로" title="앞으로"><svg class="i" aria-hidden="true"><use href="#i-arrup"/></svg></button>
+              <button class="icon-btn" name="action" value="down" {% if x.last %}disabled{% endif %} aria-label="{{ r.title }} 뒤로" title="뒤로"><svg class="i" aria-hidden="true"><use href="#i-arrdn"/></svg></button>
+              <button class="btn btn-sm btn-ghost-bad" name="action" value="out" aria-label="{{ r.title }} 줄에서 빼기">빼기</button>
+            </form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <div class="lane-empty">
+      <p><b>잡힌 공개가 없음</b></p>
+      <p class="muted small">검수에서 영상을 열고 [줄에 넣기]를 누르면 여기에 차례로 쌓임.</p>
+      <a class="btn btn-sm" href="/review">검수로 가기</a>
+    </div>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+{% else %}
+{% set kind_label = {'cap': '채널 상한', 'gcap': '전체 상한', 'gap': '간격 부족', 'past': '지남'} %}
+{% if pick %}
+<div class="alert alert-info" role="status"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>
+  <div><b>{{ pick.title }}</b><span>빈 칸을 누르면 그 채널과 기본 시각이 예약 칸에 채워지고 검수 화면으로 돌아감</span></div></div>
+{% endif %}
+<div class="week-bar">
+  <nav class="cal-nav" aria-label="주 이동">
+    <a class="icon-btn" href="/schedule?view=week&amp;start={{ cal.prev.isoformat() }}{{ iq }}" aria-label="이전 7일"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></a>
+    <a class="btn btn-sm" href="/schedule?view=week&amp;start={{ cal.today.isoformat() }}{{ iq }}" {% if cal.start == cal.today %}aria-current="date"{% endif %}>오늘</a>
+    <a class="icon-btn" href="/schedule?view=week&amp;start={{ cal.next.isoformat() }}{{ iq }}" aria-label="다음 7일"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></a>
+  </nav>
+  <ul class="cal-legend" aria-label="칸 표시">
+    <li><i class="lg k-free"></i>빈 칸</li>
+    <li><i class="lg k-cap"></i>하루 상한</li>
+    <li><i class="lg k-gap"></i>{{ '%g'|format(cal.gap_h) }}시간 간격</li>
+    <li><i class="lg k-past"></i>지남</li>
+  </ul>
+</div>
+
+<div class="cal">
+  <div class="cal-corner" aria-hidden="true"></div>
+  {% for ch in cal.chans %}
+  <div class="cal-chname r{{ loop.index }}{{ ' is-cur' if ch.id == cur_ch else '' }}"><b>{{ ch.title }}</b><span class="num muted">{{ ch.default_time }}</span></div>
+  {% endfor %}
+  {% for d in cal.days %}{% set ci = loop.index %}
+  <section class="cal-day{{ ' is-today' if d.today else '' }}{{ ' is-weekend' if d.weekend else '' }}" aria-labelledby="d-{{ ci }}">
+    <h2 class="cal-dh c{{ ci }}" id="d-{{ ci }}"><span class="num">{{ d.label }}</span><span class="wd">{{ d.wd }}</span>{% if d.today %}<em>오늘</em>{% endif %}</h2>
+    {% for cell in d.cells %}
+    <div class="cal-cell k-{{ cell.kind }} c{{ ci }} r{{ loop.index }}{{ ' is-cur' if cell.ch.id == cur_ch else '' }}">
+      <span class="cell-ch">{{ cell.ch.title }}</span>
+      {% for x in cell.placed %}
+      <a class="cal-item st-{{ x.state }}" href="/item/{{ quote(x.id) }}"><span class="num">{{ fmt(x.t, false) }}</span><span class="cal-item-t">{{ x.title }}</span></a>
+      {% endfor %}
+      {% if cell.kind == 'free' and pick %}
+      <a class="slot slot-pick" href="/item/{{ quote(pick.id) }}?pick_ch={{ quote(cell.ch.id) }}&amp;pick_at={{ quote(cell.local) }}"><span class="num">{{ cell.hhmm }}</span>고르기</a>
+      {% elif cell.kind == 'free' %}
+      <span class="slot slot-free"><span class="num">{{ cell.hhmm }}</span>비어 있음</span>
+      {% else %}
+      <span class="slot slot-{{ cell.kind }}" title="{{ cell.why }}"><span class="num">{{ cell.hhmm }}</span>{{ kind_label[cell.kind] }}</span>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+<p class="muted small cal-foot">칸 하나 = 그 채널의 기본 예약 시각. 다른 시각은 검수 화면에서 직접 넣음. 규칙: {% if cap %}전체 하루 {{ cap }}편, {% endif %}같은 채널 {{ '%g'|format(cal.gap_h) }}시간 간격</p>
+{% endif %}
+{% endblock %}

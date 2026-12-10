@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_m.html" import chip, stat_tags, reject_stats, perf_table, hist_filters, empty %}
+{% block title %}기록{% endblock %}
+{% block main %}
+<h1 class="page-h">기록</h1>
+{{ hist_filters(filters, hcounts, f, n_bundles) }}
+<form method="get" action="/archive" class="find" role="search">
+  {% if f != 'all' %}<input type="hidden" name="f" value="{{ f }}">{% endif %}
+  <label class="sr" for="fq">제목 검색</label><input id="fq" name="q" type="search" value="{{ fl.q }}" placeholder="제목 검색">
+  <label class="sr" for="fch">채널</label><select id="fch" name="ch"><option value="">채널 전체</option>{% for ch in chans %}<option value="{{ ch.id }}" {% if fl.ch == ch.id %}selected{% endif %}>{{ ch.title }}</option>{% endfor %}</select>
+  <label class="find-d"><span class="sr">시작 날짜</span><input name="d1" type="date" value="{{ fl.d1 }}" aria-label="시작 날짜"></label>
+  <span class="muted" aria-hidden="true">~</span>
+  <label class="find-d"><span class="sr">끝 날짜</span><input name="d2" type="date" value="{{ fl.d2 }}" aria-label="끝 날짜"></label>
+  <input type="hidden" name="view" value="{{ fl.view }}">
+  <button class="btn btn-sm">거르기</button>
+  {% if fl.q or fl.ch or fl.d1 or fl.d2 %}<a class="btn btn-sm btn-quiet" href="/archive{{ '' if f == 'all' else '?f=' ~ f }}">지우기</a><span class="muted small">{{ rows|length }} / {{ total }}편</span>{% endif %}
+  {% set qs = request.url.query|replace('view=table', '')|replace('view=list', '') %}
+  <nav class="seg seg-nav view-sw" aria-label="보기 방식">
+    <a href="/archive?{{ qs }}{{ '&' if qs else '' }}view=list" {% if fl.view == 'list' %}aria-current="page"{% endif %}>목록</a>
+    <a href="/archive?{{ qs }}{{ '&' if qs else '' }}view=table" {% if fl.view == 'table' %}aria-current="page"{% endif %}>표</a>
+  </nav>
+</form>
+
+{% macro row(it) %}
+<li class="arow" id="a-{{ it.id }}">
+  <a class="arow-main" href="/item/{{ quote(it.id) }}">
+    <span class="thumb thumb-sm"><img src="/media/{{ quote(it.id) }}/thumb.jpg" alt="" loading="lazy" width="48" height="85"></span>
+    <span class="arow-txt">
+      <span class="card-title">{{ it.title }}</span>
+      <span class="arow-meta">{{ chip(it.state, label) }}<span class="muted num small">{% if it.state in ('uploaded', 'scheduled') %}{{ fmt(it.uploaded_at) }} 올림{% if it.state == 'scheduled' %}, {{ fmt(it.publish_at_utc) }} 공개{% endif %}{% elif it.state == 'redo' %}{{ fmt(it.decided_at) }} 다시 뽑기 요청{% elif it.state == 'rejected' %}{{ fmt(it.decided_at) }} 거절{% else %}{{ fmt(it.decided_at) }} 수락{% endif %}{% if it.original_deleted %}, 원본 지움{% endif %}</span></span>
+      {% if it.state in ('uploaded', 'scheduled') and st.get(it.id) %}<span class="card-meta">{{ stat_tags(st.get(it.id)) }}</span>{% endif %}
+      {% if it.state in ('failed', 'blocked_auth') and it.error %}<span class="arow-err">{{ it.error[:120] }}</span>{% endif %}
+      {% if it.state == 'rejected' and why.get(it.id) %}{% set w = why.get(it.id) %}<span class="card-meta">{% for r in w.reasons %}<span class="tag tag-soft">{{ reasons.get(r, r) }}</span>{% endfor %}</span>{% if w.memo %}<span class="arow-memo">{{ w.memo }}</span>{% endif %}{% endif %}
+      {% if it.state == 'redo' %}<span class="card-meta">{% for c in redo_req.get(it.id, {}).get('cuts', []) %}<span class="tag tag-soft">컷 {{ '%02d'|format(c.no) }}</span>{% endfor %}</span>{% endif %}
+    </span>
+  </a>
+  <div class="arow-act">
+    {% if it.state in ('failed', 'blocked_auth') %}<a class="btn btn-sm" href="/item/{{ quote(it.id) }}">열어서 다시 시도</a>{% endif %}
+    {% if it.state in ('rejected', 'redo') %}
+    <form method="post" action="/archive/{{ quote(it.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-sm" name="action" value="restore">대기로 되돌리기</button></form>
+    {% endif %}
+    {% if not it.original_deleted and it.state in ('rejected', 'uploaded', 'scheduled', 'redo') %}
+    <form method="post" action="/archive/{{ quote(it.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if ask == it.id %}
+      <input type="hidden" name="confirm" value="yes">
+      <span class="ask">원본 mp4를 지움. 미리보기는 남음</span>
+      <button class="btn btn-sm btn-bad" name="action" value="delete_original">정말 지우기</button>
+      <a class="btn btn-sm" href="/archive">취소</a>
+      {% else %}
+      <button class="btn btn-sm btn-quiet-bad" name="action" value="delete_original">원본 지우기</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+{% set side = f in ('all', 'uploaded', 'rejected') and fl.view != 'table' %}
+<div class="hist{{ ' has-side' if side else '' }}">
+  <div class="hist-main">
+    {% if rows and fl.view == 'table' %}
+    <div class="tbl-wrap box">
+    <table class="tbl">
+      <thead><tr><th scope="col">제목</th><th scope="col">상태</th><th scope="col">채널</th><th scope="col">날짜</th><th scope="col" class="r">24h</th><th scope="col" class="r">72h</th></tr></thead>
+      <tbody>
+        {% for it in rows %}{% set sv = st.get(it.id, {}) %}
+        <tr>
+          <td class="t-title"><a href="/item/{{ quote(it.id) }}">{{ it.title }}</a>{% if it.state == 'rejected' and why.get(it.id) %}<span class="muted small"> · {% for r in why.get(it.id).reasons %}{{ reasons.get(r, r) }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</td>
+          <td>{{ chip(it.state, label) }}</td>
+          <td>{{ ch_by_id.get(it.channel).title if ch_by_id.get(it.channel) else '-' }}</td>
+          <td class="num">{{ fmt(it.uploaded_at or it.decided_at) or '-' }}</td>
+          {% for stage in ('24h', '72h') %}{% set r = sv.get(stage) if sv else none %}<td class="num r">{{ num(r.views) if r and r.status == 'ok' else '-' }}</td>{% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% elif rows %}
+    <ul class="alist box">{% for it in rows %}{{ row(it) }}{% endfor %}</ul>
+    {% else %}
+    {% set e = {'all': ('아직 기록이 없음', '수락·거절한 영상이 여기에 쌓임.'), 'uploaded': ('아직 올라간 영상이 없음', '검수에서 수락하면 올라간 뒤 여기에 보임.'), 'failed': ('실패한 업로드가 없음', ''), 'rejected': ('거절한 영상이 없음', ''), 'redo': ('다시 뽑기 요청이 없음', '검수 화면의 [컷 · 이 컷만 다시]에서 요청함.')}[f] %}
+    {% if total %}{{ empty('조건에 맞는 영상이 없음', '검색어·채널·기간을 바꾸거나 지워 보기.', '/archive' ~ ('' if f == 'all' else '?f=' ~ f), '거르개 지우기', 'n-hist') }}
+    {% else %}{{ empty(e[0], e[1], icon='n-hist') }}{% endif %}
+    {% endif %}
+  </div>
+  {% if side %}
+  <aside class="hist-side">
+    {% if f != 'rejected' %}
+    <section class="box" aria-labelledby="h-perf">
+      <h2 class="box-h" id="h-perf">채널별 성과</h2>
+      {{ perf_table(perf, chans) }}
+    </section>
+    {% endif %}
+    {% if f != 'uploaded' %}
+    <section class="box" aria-labelledby="h-fb">
+      <h2 class="box-h" id="h-fb">거절 사유 통계 <span class="muted num small">최근 {{ fb.days }}일</span></h2>
+      {{ reject_stats(fb, fmt) }}
+      <p class="muted small">내보내기: <code>python -m hub.feedback export</code></p>
+    </section>
+    {% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

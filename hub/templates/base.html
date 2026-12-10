@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1012">
+<title>{% block title %}출고 검수대{% endblock %} · pet-shorts</title>
+<link rel="stylesheet" href="/static/app.css?v={{ static_v() }}">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+{% block head %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25" fill="none" stroke="currentColor" stroke-width="1.75"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" fill="none" stroke="var(--on-solid)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="2" fill="currentColor"/><path d="M5 1.5v3M11 1.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4.5 8h2M7.5 8h2M10.5 8h1M4.5 11h2M7.5 11h2" stroke="var(--on-solid)" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 11.5V5M5.2 7.6L8 4.8l2.8 2.8" fill="none" stroke="var(--on-solid)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 16 16"><path d="M8 1.8l6.6 11.6H1.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 6.2v3.3" stroke="var(--on-solid)" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.4" r=".95" fill="var(--on-solid)"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/><path d="M5.3 7V5.2a2.7 2.7 0 015.4 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-xsq" viewBox="0 0 16 16"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="2.4" fill="currentColor"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="var(--on-solid)" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-dup" viewBox="0 0 16 16"><rect x="1.8" y="4.5" width="8.5" height="9.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="5.7" y="1.8" width="8.5" height="9.5" rx="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrup" viewBox="0 0 16 16"><path d="M8 13V3.5M4 7.5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrdn" viewBox="0 0 16 16"><path d="M8 3v9.5M4 8.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.2 2.8L7.5 8.5M12 9.5v3a1 1 0 01-1 1H3.5a1 1 0 01-1-1V5a1 1 0 011-1h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5l1.6 1.2-1.9 3.3-1.9-.7a7.5 7.5 0 01-2 1.2l-.3 2h-3.8l-.3-2a7.5 7.5 0 01-2-1.2l-1.9.7-1.9-3.3 1.6-1.2a7.6 7.6 0 010-3l-1.6-1.2 1.9-3.3 1.9.7a7.5 7.5 0 012-1.2l.3-2h3.8l.3 2a7.5 7.5 0 012 1.2l1.9-.7 1.9 3.3-1.6 1.2a7.6 7.6 0 010 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 16 16"><path d="M12.6 6.2A5 5 0 103 8.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M13.2 2.6v3.9H9.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.6h12M6 6.6V14M10 6.6V14M5 1.6v2.6M11 1.6v2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="currentColor"/></symbol>
+  <symbol id="i-film" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 2.5v11M11 2.5v11M2 6h3M2 10h3M11 6h3M11 10h3" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 14h5M8 11v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <!-- 아래 메뉴 (24) -->
+  <symbol id="n-home" viewBox="0 0 24 24"><path d="M3.5 10.5L12 3.8l8.5 6.7V19a1.5 1.5 0 01-1.5 1.5h-4.2v-6h-5.6v6H5A1.5 1.5 0 013.5 19z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="n-review" viewBox="0 0 24 24"><rect x="5.5" y="2.8" width="13" height="18.4" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.4 8.8v6.4l5-3.2z" fill="currentColor"/></symbol>
+  <symbol id="n-sched" viewBox="0 0 24 24"><rect x="3.2" y="4.6" width="17.6" height="16" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.2 9.4h17.6M8 2.6v4M16 2.6v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M7.5 13.2h3M13.5 13.2h3M7.5 16.6h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="n-hist" viewBox="0 0 24 24"><path d="M3.6 12a8.4 8.4 0 102.5-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3.4 3.6v4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.6V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+{% set menu = [('home', '/', '홈', 'n-home'), ('review', '/review', '검수', 'n-review'), ('schedule', '/schedule', '일정', 'n-sched'), ('history', '/archive', '기록', 'n-hist'), ('settings', '/settings', '설정', 'i-gear')] %}
+{% macro pcstat(t, short=false) -%}
+<span class="ts-pc">{% if t.busy %}<span class="dot ok" aria-hidden="true"></span>PC 만드는 중 <b class="num">{{ t.pc.k }}/{{ t.pc.n }}</b>
+  <form method="post" action="/produce" class="ts-form"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ts-btn" name="action" value="cancel" data-confirm="지금 만드는 편까지 멈출까? (만든 편은 남음)" {% if t.req and t.req.cancel %}disabled{% endif %}>{{ '멈추는 중' if t.req and t.req.cancel else '멈추기' }}</button></form>
+{% elif t.waiting %}<span class="dot warn" aria-hidden="true"></span>{{ t.req.n }}편 요청 대기
+  <form method="post" action="/produce" class="ts-form"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ts-btn" name="action" value="cancel">취소</button></form>
+{% elif t.pc and t.pc.online %}<span class="dot" aria-hidden="true"></span>PC 쉬는 중{% else %}<span class="dot bad" aria-hidden="true"></span>PC 꺼짐{% endif %}</span>
+{%- endmacro %}
+<div class="shell">
+<aside class="side" aria-label="주 메뉴">
+  <a class="brand" href="/" aria-label="출고 검수대 홈">
+    <span class="brand-mark" aria-hidden="true"><i class="m"></i><i class="k"></i></span>
+    <span class="brand-name">출고 검수대</span>
+  </a>
+  <nav class="sidenav">
+    {% for key, href, name, ic in menu %}
+    <a href="{{ href }}" {% if section == key %}aria-current="page"{% endif %} title="{{ name }}"><svg class="i" aria-hidden="true"><use href="#{{ ic }}"/></svg><span class="sn-l">{{ name }}</span>{% if key == 'review' and counts.pending %}<span class="badge num" aria-label="대기 {{ counts.pending }}편">{{ counts.pending }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  <div class="side-foot">
+    <p class="side-stat sn-l">{{ pcstat(topst) }}</p>
+    <p class="today" aria-label="오늘 업로드 {{ today }}편{% if cap %}, 상한 {{ cap }}편{% endif %}"><span class="sn-l">오늘 올림</span> <b class="num">{{ today }}{% if cap %}<span class="muted">/{{ cap }}</span>{% endif %}</b><span class="sn-l">편</span></p>
+    <button type="button" class="side-toggle" id="side-toggle" aria-label="메뉴 접기" aria-expanded="true"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span class="sn-l">접기</span></button>
+  </div>
+</aside>
+<div class="main-col">
+<header class="mtop">
+  <a class="brand" href="/" aria-label="출고 검수대 홈"><span class="brand-mark" aria-hidden="true"><i class="m"></i><i class="k"></i></span><span class="brand-name">출고 검수대</span></a>
+  <p class="today"><span>오늘 올림</span> <b class="num">{{ today }}{% if cap %}<span class="muted">/{{ cap }}</span>{% endif %}</b>편</p>
+</header>
+<div class="topstat" role="status" aria-label="지금 상태">
+  {{ pcstat(topst) }}
+  {% if topst.next %}<a class="ts-next" href="/item/{{ quote(topst.next.id) }}"><span class="muted">다음 공개</span> <b class="num">{{ fmt(topst.next.publish_at_utc) }}</b> {{ ch_by_id.get(topst.next.channel).title if ch_by_id.get(topst.next.channel) else '' }}</a>{% endif %}
+</div>
+<main id="main" class="{% block mainclass %}page{% endblock %}">
+{% if flash %}{% set msgs = {'already':'이미 처리된 요청이라 무시함','saved':'임시 저장함','accepted':'수락함. 워커가 곧 올림','rejected':'거절함. 기록으로 옮김','restored':'대기로 되돌림','deleted':'원본을 지움','redo':'다시 뽑기 요청을 남김. PC가 가져가면 그 컷만 다시 만듦','bad':'입력값이 올바르지 않음','ig_retry':'인스타 다시 시도함. 워커가 곧 올림','b_posted':'올렸음으로 표시함','b_dismissed':'묶음을 버림. 들어 있던 편은 다음 묶음에 다시 쓰임','b_built':'묶음을 만듦','b_short':'묶을 편이 모자람 (올라간 편 2개 이상, 합쳐서 기준 길이 이상)','b_fail':'묶음 만들기 실패. 워커 로그 확인','queued':'줄에 넣음. 간격대로 시각이 매겨짐','q_rule':'간격을 바꾸고 줄을 다시 매김','q_moved':'순서를 바꿈','q_out':'줄에서 빼서 대기로 돌림','p_sent':'제작 요청을 보냄. PC가 30초 안에 가져감','p_cancel':'멈추기 요청을 보냄','p_busy':'이미 제작 중. 멈춘 뒤 다시 요청','done':'대기 영상을 다 봤음','undone':'되돌림. 다시 대기에 있음','b_queue':'줄에 넣음','b_reject':'거절함'} %}
+{% if flash in msgs %}<div class="toast {{ 'toast-warn' if flash in ('already','bad','b_short','b_fail','p_busy') else '' }}" role="status"><span>{{ msgs[flash] }}{% if flash in ('b_queue', 'b_reject') %} {{ request.query_params.get('n', '0') }}편{% if request.query_params.get('skip', '0') != '0' %}, {{ request.query_params.get('skip') }}편은 건너뜀(비슷한 영상 확인 필요·이미 처리됨){% endif %}{% endif %}</span>
+  {% if last and flash in ('queued', 'rejected', 'redo') %}<form method="post" action="/undo/{{ quote(last.id) }}" class="toast-form"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="toast-btn">되돌리기</button></form>{% endif %}
+  {% if flash == 'p_sent' %}<form method="post" action="/produce" class="toast-form" data-expire="10"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="toast-btn" name="action" value="cancel">취소</button></form>{% endif %}
+  {% if last %}<a href="/item/{{ quote(last.id) }}" class="toast-link">방금 영상 보기</a>{% endif %}</div>{% endif %}{% endif %}
+{% block main %}{% endblock %}
+{% if dev %}<p class="devnote">개발 모드 · 로그인 검사 생략 · {{ user }}</p>{% endif %}
+</main>
+</div>
+</div>
+
+<nav class="tabbar" aria-label="주 메뉴">
+  {% for key, href, name, ic in menu %}
+  <a href="{{ href }}" {% if section == key %}aria-current="page"{% endif %}><span class="tb-ic"><svg aria-hidden="true"><use href="#{{ ic }}"/></svg>{% if key == 'review' and counts.pending %}<span class="badge num">{{ counts.pending }}</span>{% endif %}</span><span class="tb-l">{{ name }}</span></a>
+  {% endfor %}
+</nav>
+<script src="/static/app.js?v={{ static_v() }}" defer></script>
+</body>
+</html>

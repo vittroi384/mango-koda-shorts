@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_m.html" import card, empty %}
+{% block title %}검수{% endblock %}
+{% block main %}
+<div class="page-row">
+  <h1 class="page-h">검수 <span class="num muted">{{ rows|length }}</span></h1>
+  {% if rows %}<a class="btn btn-primary" href="/review/next">검수 {{ rows|length }}편 시작</a>{% endif %}
+</div>
+
+{% if flight %}
+<section class="sec" aria-labelledby="h-flight">
+  <h2 class="sec-h" id="h-flight">올리는 중 <span class="num muted">{{ flight|length }}</span></h2>
+  <ul class="flight-list box">
+    {% for it in flight %}{% set p = (100 * it.bytes_sent / it.bytes_total)|int if it.bytes_total else 0 %}
+    <li><a href="/item/{{ quote(it.id) }}">{{ it.title }}</a><progress max="100" value="{{ p }}" aria-label="{{ it.title }} 업로드 진행률">{{ p }}%</progress><span class="num muted">{{ p }}%</span>{% if it.error %}<span class="muted small fl-err">{{ it.error }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if rows %}
+<form method="post" action="/review/bulk" id="bulk-form" class="bulk">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="bulk-all"><input type="checkbox" id="bulk-all"><span>전체 선택</span></label>
+  <span class="bulk-n muted" id="bulk-n">여러 편을 골라 한꺼번에 처리</span>
+  <span class="bulk-btns">
+    <button class="btn btn-sm" name="action" value="queue" disabled title="채널은 자동 선택 값, 시각은 채널 줄 다음 빈 시간">고른 편 줄에 넣기</button>
+    <button class="btn btn-sm btn-ghost-bad" name="action" value="reject" disabled data-confirm="고른 편을 사유 없이 거절할까? (기록에서 되돌릴 수 있음)">고른 편 거절</button>
+  </span>
+</form>
+<ul class="cards">
+  {% for it in rows %}{{ card(it, label, fmt, sim=sims.get(it.id), warn=warn_pct, sel=true) }}{% endfor %}
+</ul>
+<p class="muted small list-foot">썸네일에 마우스를 올리면 미리보기가 재생됨. 비슷한 영상 경고가 있는 편은 한꺼번에 줄에 넣지 않음(열어서 확인)</p>
+{% else %}
+{{ empty('검수할 영상이 없음', 'PC에서 완성본을 보내면 30초 안에 여기에 뜸.', '/#make', '새로 만들기') }}
+{% endif %}
+{% endblock %}

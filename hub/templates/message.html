@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "_m.html" import empty %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+{{ empty(title, text, '/review', '검수로 가기', 'i-tri') }}
+{% endblock %}

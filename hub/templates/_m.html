@@ -1,0 +1,101 @@
+{% macro chip(state, label) -%}
+{%- set ic = {'pending':'i-ring','duplicate':'i-dup','approved':'i-clock','uploading':'i-up','scheduled':'i-cal','uploaded':'i-check','failed':'i-tri','blocked_auth':'i-lock','rejected':'i-x','redo':'i-redo','queued':'i-clock'} -%}
+<span class="chip st-{{ state }}"><svg class="i" aria-hidden="true"><use href="#{{ ic.get(state, 'i-ring') }}"/></svg>{{ label[state] }}</span>
+{%- endmacro %}
+
+{% macro sim_badge(top, warn) -%}
+{%- if top -%}{%- set t = top[0] -%}
+<span class="tag {{ 'tag-warn' if t.pct >= warn else 'tag-soft' }}" title="최근 10편 중 가장 닮은 편: {{ t.id }}">{% if t.pct >= warn %}<svg class="i" aria-hidden="true"><use href="#i-tri"/></svg>{% endif %}닮음 {{ t.pct }}%</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro stat_tags(st) -%}
+{%- if st and st.no_scope -%}<span class="tag tag-soft"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>통계 권한 없음</span>
+{%- elif st -%}{%- for stage in ('24h', '72h') -%}{%- set r = st.get(stage) -%}{%- if r and r.status == 'ok' -%}
+<span class="stat-v"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg><span class="stg">{{ stage }}</span><b class="num">{{ num(r.views) }}</b></span>
+{%- endif -%}{%- endfor -%}{%- endif -%}
+{%- endmacro %}
+
+{% macro reject_stats(fb, fmt) -%}
+<div class="fb">
+  {% if fb.total %}
+  <ul class="fb-bars">
+    {% for b in fb.bars %}
+    <li class="{{ 'zero' if not b.n else '' }}"><span class="fb-l">{{ b.label }}</span><span class="bar-track" aria-hidden="true"><i class="w{{ (b.pct / 10)|round|int }}"></i></span><span class="num fb-n">{{ b.n }}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="fb-foot muted">최근 {{ fb.days }}일 거절 {{ fb.total }}건. 한 편에 사유 여러 개 가능</p>
+  {% if fb.notes %}
+  <h3 class="fb-h">최근 메모</h3>
+  <ul class="fb-notes">
+    {% for n in fb.notes %}
+    <li><p class="fb-memo">{{ n.memo }}</p><p class="muted fb-meta"><a href="/item/{{ quote(n.item_id) }}">{{ n.title or n.item_id }}</a> · {{ n.reasons|join(', ') }} · <span class="num">{{ fmt(n.at) }}</span></p></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% else %}
+  <p class="muted">최근 {{ fb.days }}일 동안 사유를 남긴 거절이 없음</p>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro perf_table(perf, chans) -%}
+<div class="perf">
+  {% for ch in chans %}{% set p = perf.get(ch.id) %}
+  <section class="perf-c" aria-label="{{ ch.title }} 성과">
+    <p class="perf-ch"><b>{{ ch.title }}</b>{% if p %}<span class="muted num">{{ p.n }}편</span>{% endif %}</p>
+    {% if p %}
+    <dl class="perf-nums">
+      {% for stage in ('24h', '72h') %}{% set a = p.avg[stage] %}
+      <div><dt>평균 조회 {{ stage }}</dt><dd class="num">{{ num(a[0]) if a[0] is not none else '-' }}{% if a[0] is not none %}<small>{{ a[1] }}편 기준</small>{% endif %}</dd></div>
+      {% endfor %}
+    </dl>
+    <p class="perf-best"><span class="muted">최고 편</span> <a href="/item/{{ quote(p.best.id) }}">{{ p.best.title }}</a> <span class="num muted">{{ num(p.best.views) }}회 ({{ p.best.stage }})</span></p>
+    {% else %}
+    <p class="muted perf-none">아직 가져온 통계가 없음. 공개 24시간 뒤부터 채워짐</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro card(it, label, fmt, extra='', sim=none, warn=45, st=none, sel=false) -%}
+<li class="card{{ ' has-sel' if sel else '' }}">
+  {% if sel %}<label class="card-sel" title="고르기"><input type="checkbox" name="ids" value="{{ it.id }}" form="bulk-form" aria-label="{{ it.title }} 고르기"></label>{% endif %}
+  <a class="card-link" href="/item/{{ quote(it.id) }}">
+    <span class="thumb" data-preview="/media/{{ quote(it.id) }}/preview.mp4"><img src="/media/{{ quote(it.id) }}/thumb.jpg" alt="" loading="lazy" width="72" height="128"><span class="dur num">{{ mmss(it.duration) }}</span></span>
+    <span class="card-body">
+      <span class="card-title">{{ it.title }}</span>
+      {% if it.summary %}<span class="card-sum">{{ it.summary }}</span>{% endif %}
+      <span class="card-meta">
+        {% if it.state != 'pending' %}{{ chip(it.state, label) }}{% endif %}
+        {% if it.state == 'scheduled' and it.publish_at_utc %}<span class="tag tag-soft"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>{{ fmt(it.publish_at_utc) }} 공개</span>{% endif %}
+        {% if it.state == 'duplicate' %}<span class="tag tag-bad"><svg class="i" aria-hidden="true"><use href="#i-dup"/></svg>같은 파일</span>{% endif %}
+        {% if it.near_dup_of and it.state == 'pending' %}<span class="tag tag-warn"><svg class="i" aria-hidden="true"><use href="#i-tri"/></svg>비슷한 영상</span>{% endif %}
+        {% if it.state in ('failed','blocked_auth') and it.error %}<span class="tag tag-bad tag-wrap">{{ it.error[:60] }}</span>{% endif %}
+        {% if it.state == 'pending' %}{{ sim_badge(sim, warn) }}{% endif %}
+        {% if it.state in ('uploaded','scheduled') %}{{ stat_tags(st) }}{% endif %}
+        {{ extra }}
+      </span>
+    </span>
+  </a>
+</li>
+{%- endmacro %}
+
+{% macro empty(title, text, href='', go='', icon='n-review') -%}
+<section class="empty" aria-label="{{ title }}">
+  <svg class="empty-ic" aria-hidden="true"><use href="#{{ icon }}"/></svg>
+  <h2>{{ title }}</h2>
+  {% if text %}<p>{{ text }}</p>{% endif %}
+  {% if href %}<a class="btn" href="{{ href }}">{{ go }}</a>{% endif %}
+</section>
+{%- endmacro %}
+
+{% macro hist_filters(filters, hcounts, cur, n_bundles) -%}
+<nav class="filters" aria-label="기록 거르개">
+  {% for key, name, _ in filters %}
+  <a href="/archive{{ '' if key == 'all' else '?f=' ~ key }}" class="filter" {% if cur == key %}aria-current="page"{% endif %}>{{ name }}<span class="num fc">{{ hcounts[key] }}</span></a>
+  {% endfor %}
+  <a href="/bundles" class="filter" {% if cur == 'bundles' %}aria-current="page"{% endif %}>틱톡 묶음<span class="num fc">{{ n_bundles }}</span></a>
+</nav>
+{%- endmacro %}

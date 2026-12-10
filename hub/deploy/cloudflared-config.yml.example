@@ -1,0 +1,16 @@
+# ~/.cloudflared/config.yml (예시, 아직 설치 안 함)
+# 순서: cloudflared tunnel login → cloudflared tunnel create petshorts-hub → 아래 값 채움
+#      → cloudflared tunnel route dns petshorts-hub hub.<도메인> → sudo cloudflared service install
+tunnel: <터널 UUID>
+credentials-file: /home/<사용자>/.cloudflared/<터널 UUID>.json
+
+ingress:
+  - hostname: hub.<도메인>
+    service: http://127.0.0.1:8090
+    originRequest:
+      connectTimeout: 10s
+  - service: http_status:404
+
+# Cloudflare 대시보드 Zero Trust > Access > Applications:
+#   Self-hosted, 도메인 hub.<도메인>, 정책 Allow · Emails = 사용자 메일 1개, 세션 24시간
+#   만든 뒤 Overview 의 "Application Audience (AUD) Tag" 를 HUB_CF_AUD 에

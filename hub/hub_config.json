@@ -1,0 +1,24 @@
+{
+  "_note": "비밀값은 넣지 말 것. ntfy 주제·세션 비밀키·Cloudflare 값은 환경변수로 (README 참고). 채널 목록은 이 파일이 기준(여기 없는 채널은 화면에서 숨김).",
+  "port": 8090,
+  "global_daily_cap": 0,
+  "min_gap_hours": 6,
+  "near_dup_threshold": 10,
+  "repeat_warn_pct": 45,
+  "lock_timeout_min": 10,
+  "poll_seconds": 30,
+  "ai_note": "This video was made with AI.",
+  "allowed_emails": [],
+  "bundle_min_seconds": 62,
+  "bundle_max_items": 4,
+  "channels": [
+    {"id": "ch1", "title": "동물", "pitch": "AI 동물 쇼츠 (Mango·Koda)", "daily_cap": 0,
+     "default_desc": "Mango the ginger cat and friends.", "default_tags": ["cat", "funny cat", "shorts"],
+     "category_id": "15", "default_time": "19:00",
+     "language": "en", "synthetic": true, "instagram": true, "tiktok_bundle": true},
+    {"id": "ch2", "title": "클립", "pitch": "클립 채널", "daily_cap": 0,
+     "default_desc": "팬이 만든 비공식 클립입니다.\n원본: ", "default_tags": ["clips", "클립", "shorts"],
+     "category_id": "24", "default_time": "21:00",
+     "language": "ko", "synthetic": false, "instagram": false, "tiktok_bundle": false}
+  ]
+}

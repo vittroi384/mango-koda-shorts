@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_m.html" import hist_filters, empty %}
+{% block title %}틱톡 묶음{% endblock %}
+{% block main %}
+<h1 class="page-h">기록</h1>
+{{ hist_filters(filters, hcounts, 'bundles', n_bundles) }}
+<p class="lede muted">유튜브에 올라간 편을 {{ '%g'|format(min_sec) }}초 넘게 이어 붙여 둠. 틱톡 API는 심사 전엔 비공개만 올라가서 게시는 폰에서 직접 함.</p>
+
+<section class="sec" aria-labelledby="h-ready">
+  <h2 class="sec-h" id="h-ready">올릴 묶음 <span class="num muted">{{ ready|length }}</span></h2>
+  {% if ready %}
+  <div class="bgrid">
+    {% for b in ready %}{% set parts = loads(b.items_json) %}{% set q = quote(b.id) %}
+    <article class="bcard box" aria-labelledby="b-{{ b.id }}">
+      <div class="bcard-top"><span class="code" id="b-{{ b.id }}">{{ b.id }}</span><span class="num muted">{{ mmss(b.duration) }} · {{ parts|length }}편</span></div>
+      <video src="/bundle/{{ q }}/bundle.mp4" poster="/bundle/{{ q }}/thumb.jpg" controls playsinline preload="metadata"></video>
+      <ol class="bparts">{% for i in parts %}<li><a href="/item/{{ quote(i) }}">{{ titles.get(i, i) }}</a></li>{% endfor %}</ol>
+      <label class="sr" for="cap-{{ b.id }}">캡션</label>
+      <textarea class="bcap" id="cap-{{ b.id }}" readonly>{{ b.caption }}</textarea>
+      <div class="bbtns">
+        <a class="btn btn-primary" href="/bundle/{{ q }}/bundle.mp4?dl=1" download>영상 받기</a>
+        <button type="button" class="btn" data-copy="cap-{{ b.id }}">캡션 복사</button>
+        <form method="post" action="/bundles"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ b.id }}">
+          <button class="btn" name="action" value="posted">올렸음</button>
+          <button class="btn btn-ghost-bad" name="action" value="dismissed">버리기</button></form>
+      </div>
+      {% if ch_cfg.get(b.channel, {}).get('synthetic') %}<p class="note-warn small">틱톡에 올릴 때 'AI 생성 콘텐츠' 표시를 켤 것</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  {{ empty('올릴 묶음이 없음', '올라간 편이 모이면 워커가 자동으로 만들고 알림을 보냄. 아래에서 바로 묶을 수도 있음.', icon='i-film') }}
+  {% endif %}
+</section>
+
+<section class="sec" aria-labelledby="h-wait">
+  <h2 class="sec-h" id="h-wait">채널별 재료</h2>
+  <div class="bwait">
+    {% for ch in chans %}{% set w = waiting[ch.id] %}
+    <div class="bwait-c box">
+      <p class="box-row"><b>{{ ch.title }}</b><span class="flag {{ 'on' if w.auto else '' }}">{{ '자동' if w.auto else '자동 안 함' }}</span></p>
+      <p class="num muted">안 묶은 편 {{ w.n }}개 · {{ mmss(w.sec) }} / {{ mmss(min_sec) }}</p>
+      <span class="bar-track" aria-hidden="true"><i class="w{{ [10, (10 * w.sec / min_sec)|round|int]|min }}"></i></span>
+      <form method="post" action="/bundles"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="channel" value="{{ ch.id }}">
+        <button class="btn btn-sm" name="action" value="build" {% if w.n < 2 %}disabled{% endif %}>지금 묶기</button></form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{% if done %}
+<section class="sec" aria-labelledby="h-done">
+  <h2 class="sec-h" id="h-done">최근 올린 묶음</h2>
+  <ul class="bdone box">{% for b in done %}<li><span class="code">{{ b.id }}</span><span class="num muted">{{ loads(b.items_json)|length }}편 · {{ fmt(b.posted_at) }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

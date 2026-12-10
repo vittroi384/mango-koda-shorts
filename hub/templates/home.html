@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "_m.html" import sim_badge, chip %}
+{% block title %}홈{% endblock %}
+{% block bodyclass %}page-home{% endblock %}
+{% block main %}
+<h1 class="page-h">오늘 할 일</h1>
+<section class="hero" aria-label="지금 할 일">
+  {% if n_review %}
+  <a class="btn btn-go btn-hero" href="/review/next"><span class="go-l">검수 {{ n_review }}편 시작</span><span class="go-sub">영상마다 [올리기]나 [거절] 하나만 누르면 다음으로 넘어감</span></a>
+  {% elif busy %}
+  <div class="hero-note"><b>PC가 만드는 중 <span class="num">{{ pc.k }}/{{ pc.n }}편째</span></b><span class="muted">완성되면 여기에 검수 버튼이 뜸</span></div>
+  {% else %}
+  <form method="post" action="/produce" class="hero-form"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-go btn-hero" name="n" value="3"><span class="go-l">검수할 영상 없음 · 3편 만들기</span><span class="go-sub">PC가 30초 안에 가져가 한 편씩 만듦{% if pc and not pc.online %} (지금 PC 꺼짐){% endif %}</span></button>
+  </form>
+  {% endif %}
+</section>
+{% if busy or flight or (req and pc and pc.request_id != req.id and not req.cancel) %}<span hidden id="autorefresh" data-sec="20"></span>{% endif %}
+
+<div class="home">
+  <div class="home-main">
+    <section class="box review-box" aria-labelledby="h-review">
+      <div class="rb-head">
+        <h2 id="h-review" class="box-h">검수 대기</h2>
+        <p class="rb-n"><b class="num">{{ n_review }}</b>편</p>
+      </div>
+      {% if rows %}
+      <ul class="mini-list">
+        {% for it in rows %}
+        <li><a href="/item/{{ quote(it.id) }}" class="mini">
+          <span class="thumb thumb-xs"><img src="/media/{{ quote(it.id) }}/thumb.jpg" alt="" loading="lazy" width="36" height="64"></span>
+          <span class="mini-t">{{ it.title }}</span>
+          <span class="mini-m">{% if it.state == 'duplicate' %}<span class="tag tag-bad">같은 파일</span>{% else %}{{ sim_badge(sims.get(it.id), warn_pct) }}{% endif %}<span class="num muted">{{ mmss(it.duration) }}</span></span>
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% if n_review > rows|length %}<div class="rb-act"><a class="btn btn-quiet" href="/review">{{ n_review }}편 모두 보기</a></div>{% endif %}
+      {% else %}
+      <p class="muted rb-empty">검수할 영상이 없음. 아래에서 새로 만들면 완성되는 대로 여기에 뜸.</p>
+      {% endif %}
+      {% if flight %}
+      <div class="flight">
+        <h3 class="sub-h">올리는 중 <span class="num muted">{{ flight|length }}</span></h3>
+        <ul class="flight-list">
+          {% for it in flight %}{% set p = (100 * it.bytes_sent / it.bytes_total)|int if it.bytes_total else 0 %}
+          <li><a href="/item/{{ quote(it.id) }}">{{ it.title }}</a><progress max="100" value="{{ p }}" aria-label="{{ it.title }} 업로드 진행률">{{ p }}%</progress><span class="num muted">{{ p }}%</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="box o-next" aria-labelledby="h-next">
+      <div class="box-row"><h2 id="h-next" class="box-h">다음 공개</h2><a href="/schedule" class="box-link">일정<svg class="i" aria-hidden="true"><use href="#i-next"/></svg></a></div>
+      <ul class="lanes-mini">
+        {% for l in lanes %}{% set s = l.s %}
+        <li>
+          <p class="lm-ch"><b>{{ l.ch.title }}</b>
+            <span class="num {{ 'tone-warn' if s.low and s.count else 'muted' }}">{% if s.count %}줄 {{ s.count }}편 · 약 {{ '%.1f'|format(s.days) }}일치{% else %}줄 비었음{% endif %}</span></p>
+          {% if l.next %}{% set x = l.next %}
+          <p class="lm-next"><span class="num lm-t">{{ fmt(x.t) if x.t else '시각 미정' }}</span><a href="/item/{{ quote(x.it.id) }}" class="lm-title">{{ x.it.title or x.it.id }}</a>{% if not x.queued %}{{ chip(x.it.state, label) }}{% endif %}</p>
+          {% else %}
+          <p class="lm-next muted">잡힌 공개 없음</p>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <div class="home-side">
+    {% if warns or fake %}
+    <section class="box o-warn" aria-labelledby="h-warn">
+      <h2 id="h-warn" class="box-h">확인할 것 {% if warns %}<span class="num count-bad">{{ warns|length }}</span>{% endif %}</h2>
+      <ul class="warns">
+        {% for w in warns %}
+        <li class="warn-{{ w.tone }}"><svg class="i" aria-hidden="true"><use href="#{{ 'i-xsq' if w.tone == 'bad' else 'i-tri' }}"/></svg>
+          <span class="w-txt"><b>{{ w.h }}</b><span>{{ w.t }}</span></span>{% if w.href %}<a href="{{ w.href }}" class="w-go">{{ w.go }}</a>{% endif %}</li>
+        {% endfor %}
+        {% if fake %}<li class="warn-info"><svg class="i" aria-hidden="true"><use href="#i-ring"/></svg>
+          <span class="w-txt"><b>가짜 업로더로 동작 중</b><span>토큰이 없는 채널은 실제로 안 올라감</span></span><a href="/settings" class="w-go">설정</a></li>{% endif %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section class="box o-make" id="make" aria-labelledby="h-make">
+      <h2 id="h-make" class="box-h">PC 제작</h2>
+      {% if not pc %}
+      <p class="pc-st"><span class="dot bad" aria-hidden="true"></span>연결 프로그램 소식 없음</p>
+      <p class="muted small">PC에서 <code>PC연결켜기.bat</code>을 켜 둘 것</p>
+      {% else %}
+      <p class="pc-st"><span class="dot {{ 'ok' if pc.online else 'bad' }}" aria-hidden="true"></span>PC {{ '켜짐' if pc.online else '꺼짐' }}<span class="muted num small">마지막 소식 {{ fmt(pc.at) }}</span></p>
+      <p class="num small muted">메모리 여유 {{ '%.1f'|format(pc.ram_free_gb or 0) }}GB · ComfyUI {{ '켜짐' if pc.comfy else '꺼짐' }}</p>
+      {% if pc.docker %}<p class="note-warn small">Docker가 켜져 있음. 영상 단계에서 메모리가 모자라 멈출 수 있음</p>{% endif %}
+      {% if pc.waiting_reason %}<p class="note-warn small">{{ pc.waiting_reason }}</p>{% endif %}
+      {% endif %}
+
+      {% if busy %}
+      <div class="run">
+        <p><b class="num">{{ pc.k }}/{{ pc.n }}편째</b> 만드는 중</p>
+        <p class="muted small">{{ pc.slug or '대본 쓰는 중' }}{% if pc.step %} · {{ pc.step }}{% endif %}</p>
+        {% if pc.done %}<p class="num small">완성 {{ pc.done|length }}편: {{ pc.done|join(', ') }}</p>{% endif %}
+        <form method="post" action="/produce"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="btn btn-ghost-bad" name="action" value="cancel" data-confirm="지금 만드는 편까지 멈출까? (만든 편은 남음)" {% if req and req.cancel %}disabled{% endif %}>{{ '멈추는 중' if req and req.cancel else '멈추기' }}</button></form>
+      </div>
+      {% elif req and pc and pc.request_id != req.id and not req.cancel %}
+      <div class="note-warn small wait-row"><span>{{ req.n }}편 요청 보냄. PC가 가져가길 기다리는 중</span>
+        <form method="post" action="/produce"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm" name="action" value="cancel">요청 취소</button></form></div>
+      {% elif pc and pc.last_result %}
+      <p class="small">{{ pc.last_result }}</p>
+      {% endif %}
+      {% if pc and pc.log_tail %}<details class="fold"><summary>최근 로그</summary><pre class="plog">{{ pc.log_tail|join('\n') }}</pre></details>{% endif %}
+
+      {% if not busy %}
+      <form method="post" action="/produce" class="make-row"><input type="hidden" name="csrf" value="{{ csrf }}">
+        {% for n in (1, 3, 5) %}<button class="btn" name="n" value="{{ n }}">{{ n }}편</button>{% endfor %}
+      </form>
+      <form method="post" action="/produce" class="make-row make-n"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="p-n">직접</label><input id="p-n" type="number" name="n" min="1" max="{{ max_n }}" value="2" inputmode="numeric">
+        <button class="btn">편 만들기</button>
+      </form>
+      <p class="muted small">PC가 30초 안에 가져가 한 편씩 만듦. 한 편 약 1~2시간</p>
+      {% endif %}
+    </section>
+
+    <section class="box o-perf" aria-labelledby="h-perf">
+      <div class="box-row"><h2 id="h-perf" class="box-h">최근 성과</h2><a href="/archive" class="box-link">기록<svg class="i" aria-hidden="true"><use href="#i-next"/></svg></a></div>
+      <ul class="perf-line">
+        {% for ch in chans %}{% set p = perf.get(ch.id) %}
+        <li><b>{{ ch.title }}</b>{% if p and p.avg['24h'][0] is not none %}<span>24시간 평균 <b class="num">{{ num(p.avg['24h'][0]) }}</b>회</span>{% elif p %}<span class="num">{{ p.n }}편</span>{% else %}<span class="muted">아직 통계 없음</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

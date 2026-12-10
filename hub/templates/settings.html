@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}설정{% endblock %}
+{% block main %}
+<h1 class="page-h">설정</h1>
+<p class="lede muted">올리는 규칙과 채널. 성과·거절 통계는 <a href="/archive">기록</a>에 있음.</p>
+
+{% if paused %}
+<div class="alert alert-bad" role="alert"><svg class="i" aria-hidden="true"><use href="#i-tri"/></svg>
+  <div><b>프로젝트 쿼터 초과로 업로드 멈춤</b><span class="num">{{ fmt(paused) }}에 다시 시작</span></div></div>
+{% endif %}
+{% if not key_dir_found %}
+<div class="alert alert-info"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>
+  <div><b>유튜브 비밀 폴더 없음 · 가짜 업로더로 동작</b><span><code>_키/youtube_upload</code> 또는 환경변수 <code>YT_UPLOAD_DIR</code>에 채널 토큰이 있으면 진짜로 올림</span></div></div>
+{% endif %}
+
+<section class="sec" aria-labelledby="h-global">
+  <h2 class="sec-h" id="h-global">전체 규칙</h2>
+  <form method="post" action="/settings" class="gform box">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field field-inline">
+      <label for="g-cap">전체 하루 상한 <small class="muted lab-sub">0 = 제한 없음</small></label>
+      <span class="unit"><input id="g-cap" name="global_daily_cap" type="number" min="0" max="20" value="{{ gcap }}" inputmode="numeric"><span class="u">편</span></span>
+    </div>
+    <div class="field field-inline">
+      <label for="g-gap">같은 채널 간격</label>
+      <span class="unit"><input id="g-gap" name="min_gap_hours" type="number" min="0" max="48" step="0.5" value="{{ '%g'|format(gap) }}" inputmode="decimal"><span class="u">시간</span></span>
+    </div>
+    <div class="field field-inline">
+      <label for="g-warn">반복 경고 기준<small class="muted lab-sub">최근 10편과 닮은 정도</small></label>
+      <span class="unit"><input id="g-warn" name="repeat_warn_pct" type="number" min="1" max="100" value="{{ warn_pct }}" inputmode="numeric"><span class="u">%</span></span>
+    </div>
+    <div class="row-end"><span class="muted">알림 {{ '켬' if ntfy else '꺼짐 (HUB_NTFY_TOPIC 없음)' }}</span>
+      <button class="btn btn-sm" name="action" value="global">저장</button></div>
+  </form>
+</section>
+
+<section class="sec" aria-labelledby="h-auto">
+  <h2 class="sec-h" id="h-auto">채널 자동 선택</h2>
+  <form method="post" action="/settings" class="box rules">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="muted small rules-t">검수 화면에서 채널을 미리 골라 두는 규칙. 영상 정보의 출연 캐릭터가 적은 조합과 똑같으면 그 채널, 없으면 조합이 들어 있는 규칙 중 가장 긴 것. 규칙에 안 걸리면 채널 소개·기본 설명에 나오는 이름으로 맞추고, 그래도 없으면 마지막에 쓴 채널. 검수 화면에서 한 번 눌러 바꿀 수 있음.</p>
+    <div class="rule-rows">
+      <p class="rule-row rule-head muted small" aria-hidden="true"><span>출연 캐릭터 (쉼표로)</span><span>채널</span></p>
+      {% for r in rules + [{'cast': [], 'channel': ''}, {'cast': [], 'channel': ''}] %}
+      <div class="rule-row">
+        <label class="sr" for="rc-{{ loop.index0 }}">규칙 {{ loop.index }} 출연 캐릭터</label>
+        <input id="rc-{{ loop.index0 }}" name="rule_cast_{{ loop.index0 }}" value="{{ r.cast|join(', ') }}" placeholder="{{ '예: mango, koda' if not r.cast else '' }}" autocomplete="off">
+        <label class="sr" for="rh-{{ loop.index0 }}">규칙 {{ loop.index }} 채널</label>
+        <select id="rh-{{ loop.index0 }}" name="rule_ch_{{ loop.index0 }}">
+          <option value="">(안 씀)</option>
+          {% for ch in chans %}<option value="{{ ch.id }}" {% if r.channel == ch.id %}selected{% endif %}>{{ ch.title }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="row-end"><span class="muted small">칸을 비우면 그 규칙은 지워짐</span><button class="btn btn-sm" name="action" value="auto_rules">규칙 저장</button></div>
+  </form>
+</section>
+
+<section class="sec" aria-labelledby="h-ch">
+  <div class="page-row">
+    <h2 class="sec-h" id="h-ch">채널 <span class="num muted">{{ chans|length }}</span></h2>
+    <form method="post" action="/settings"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-sm" name="action" value="check_tokens">토큰 다시 확인</button></form>
+  </div>
+  <div class="ch-grid">
+  {% for ch in chans %}{% set st = ch_state[ch.id] %}
+  <form method="post" action="/settings" class="ch-set box">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ ch.id }}">
+    <header class="ch-set-h">
+      <b class="ch-title">{{ ch.title }}</b><span class="ch-id code">{{ ch.id }}</span>
+      <span class="tone-{{ st[0] }} ch-tok"><svg class="i" aria-hidden="true"><use href="#{{ {'ok':'i-dot','warn':'i-tri','dead':'i-xsq','fake':'i-ring'}[st[0]] }}"/></svg>{{ st[1] }}</span>
+    </header>
+    <div class="field"><label for="t-{{ ch.id }}">이름</label><input id="t-{{ ch.id }}" name="title" value="{{ ch.title }}" maxlength="40"></div>
+    <dl class="tok">
+      <div><dt>업로더</dt><dd>{{ '진짜' if modes[ch.id] == 'real' else '가짜' }}</dd></div>
+      <div><dt>토큰 발급</dt><dd class="num">{{ issued[ch.id] or '-' }}</dd></div>
+      <div><dt>마지막 갱신 성공</dt><dd class="num">{{ fmt(ch.last_refresh_ok_at) or '-' }}</dd></div>
+    </dl>
+    <div class="two">
+      <div class="field"><label for="c-{{ ch.id }}">하루 상한 <small class="muted lab-sub">0 = 제한 없음</small></label><span class="unit"><input id="c-{{ ch.id }}" name="daily_cap" type="number" min="0" max="10" value="{{ ch.daily_cap }}" inputmode="numeric"><span class="u">편</span></span></div>
+      <div class="field"><label for="d-{{ ch.id }}">기본 예약 시각</label><input id="d-{{ ch.id }}" name="default_time" type="time" value="{{ ch.default_time }}"></div>
+    </div>
+    <div class="field"><label for="ds-{{ ch.id }}">기본 설명</label><textarea id="ds-{{ ch.id }}" name="default_desc" rows="3">{{ ch.default_desc }}</textarea></div>
+    <div class="field"><label for="tg-{{ ch.id }}">기본 태그</label><input id="tg-{{ ch.id }}" name="default_tags" value="{{ ch.default_tags }}"></div>
+    {% set cc = ch_cfg[ch.id] %}
+    <p class="flags" aria-label="설정 파일에서 정하는 고정 값">
+      <span class="flag on">카테고리 {{ ch.category_id }}</span>
+      <span class="flag on">{{ {'en': '영어', 'ko': '한국어'}.get(cc.language, cc.language) }}</span>
+      <span class="flag {{ 'on' if cc.synthetic else '' }}">AI 표시 {{ '켬' if cc.synthetic else '끔' }}</span>
+      <span class="flag {{ 'on' if cc.instagram else '' }}">인스타 {{ '같이' if cc.instagram else '안 함' }}</span>
+      <span class="flag {{ 'on' if cc.tiktok_bundle else '' }}">틱톡 묶음 {{ '자동' if cc.tiktok_bundle else '안 함' }}</span>
+    </p>
+    {% if ig.get(ch.id) %}{% set g = ig[ch.id] %}
+    <dl class="tok">
+      <div><dt>인스타 계정</dt><dd>{% if g.found and not g.broken %}{{ '@' ~ g.username if g.username else '토큰 있음' }}{% elif g.broken %}<span class="tone-warn">토큰 파일 깨짐</span>{% else %}<span class="muted">토큰 없음 · 가짜</span>{% endif %}</dd></div>
+      <div><dt>인스타 토큰 갱신</dt><dd class="num">{{ fmt(g.refreshed_at) or '-' }}</dd></div>
+      <div><dt>인스타 토큰 만료</dt><dd class="num">{{ fmt(g.expires_at) or '-' }}</dd></div>
+    </dl>
+    {% if g.blocked %}<p class="tone-warn">인증 막힌 인스타 {{ g.blocked }}건 · 토큰을 다시 넣은 뒤 <button class="btn btn-sm" name="action" value="ig_unblock">인스타 다시 시작</button></p>{% endif %}
+    {% endif %}
+    <p class="muted">고정 값은 <code>hub/hub_config.json</code>에서 바꿈</p>
+    <div class="row-end"><button class="btn btn-sm" name="action" value="channel">채널 저장</button></div>
+  </form>
+  {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

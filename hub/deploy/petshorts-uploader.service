@@ -1,0 +1,20 @@
+# /etc/systemd/system/petshorts-uploader.service  (예시, 아직 설치 안 함)
+[Unit]
+Description=pet-shorts 업로드 워커 (ingest + YouTube 업로드)
+After=network-online.target
+
+[Service]
+User=petshorts
+WorkingDirectory=/home/petshorts/pet-shorts-hub/app
+EnvironmentFile=/home/petshorts/.config/petshorts/hub.env
+ExecStart=/home/petshorts/pet-shorts-hub/app/hub/.venv/bin/python -m hub.worker
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/petshorts/pet-shorts-hub/data /home/petshorts/.config/petshorts
+MemoryMax=500M
+
+[Install]
+WantedBy=multi-user.target

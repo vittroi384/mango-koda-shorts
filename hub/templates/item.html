@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% from "_m.html" import chip %}
+{% block title %}{{ it.title }}{% endblock %}
+{% block bodyclass %}page-item{% if editable or it.state == 'duplicate' %} has-bar{% endif %}{% endblock %}
+{% block mainclass %}page page-rv{% endblock %}
+{% block main %}
+{% set q = quote(it.id) %}
+{% set sel = ch_by_id.get(f.channel) %}
+{% set is_p = it.state == 'pending' %}
+{% set when_open = f.mode == 'now' or picked or suggestion or (errors and ('시각' in errors|join(' ') or '상한' in errors|join(' ') or '간격' in errors|join(' '))) %}
+<div class="rv">
+  <section class="rv-stage" aria-label="영상">
+    <div class="player">
+      <video src="/media/{{ q }}/preview.mp4" poster="/media/{{ q }}/thumb.jpg" controls playsinline preload="metadata"></video>
+    </div>
+  </section>
+
+  <div class="rv-panel">
+    <div class="rv-head">
+      {% if it.state in ('pending', 'duplicate') %}<a href="/review" class="back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>검수</a>{% else %}<a href="/archive" class="back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>기록</a>{% endif %}
+      {% if nav.pos is not none %}<span class="num rv-pos" aria-label="대기 {{ nav.n }}편 중 {{ nav.pos + 1 }}번째">{{ nav.pos + 1 }} / {{ nav.n }}</span>{% endif %}
+      {% if not is_p %}{{ chip(it.state, label) }}{% endif %}
+      <span class="rv-nav">
+        {% if nav.prev %}<a class="icon-btn" href="/item/{{ quote(nav.prev) }}" aria-label="이전 영상" title="이전 영상"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></a>{% endif %}
+        {% if nav.next %}<a class="icon-btn" href="/item/{{ quote(nav.next) }}" aria-label="{{ '다음 영상' if nav.pos is not none else '대기 영상 보기' }}" title="다음 영상"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></a>{% endif %}
+      </span>
+    </div>
+    <div class="rv-scroll">
+      <p class="rv-meta muted small"><span class="num">{{ mmss(it.duration) }}</span> · <span class="num">{{ '%.1f'|format((it.bytes or 0) / 1048576) }}MB</span>{% if not it.original_deleted %} · <a href="/media/{{ q }}/source.mp4" target="_blank" rel="noopener">원본 화질<svg class="i" aria-hidden="true"><use href="#i-ext"/></svg></a>{% endif %}</p>
+      {% if it.summary %}<p class="rv-sum">{{ it.summary }}</p>{% endif %}
+
+      {% if it.state == 'duplicate' %}
+      <div class="alert alert-bad" role="alert"><svg class="i" aria-hidden="true"><use href="#i-dup"/></svg>
+        <div><b>같은 파일이 이미 있음</b><span>원본 <a href="/item/{{ quote(it.dup_of) }}">{{ it.dup_of }}</a>과 sha256이 같아 올릴 수 없음. 거절하면 기록으로 감.</span></div></div>
+      {% endif %}
+      {% if errors %}
+      <div class="alert alert-bad" role="alert" id="errors" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-tri"/></svg>
+        <div><b>확인할 것 {{ errors|length }}건</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>
+      {% endif %}
+      {% if picked %}
+      <div class="alert alert-info" role="status"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>
+        <div><b>달력에서 고른 칸을 채움</b><span>{{ ch_by_id[f.channel].title }}, <span class="num">{{ fmt(picked) }}</span>. 아직 저장 전이라 올리거나 임시 저장해야 반영됨</span></div></div>
+      {% endif %}
+
+      {# 경고: 배지 한 줄, 누르면 펼침 #}
+      {% set near = it.near_dup_of and it.state == 'pending' %}
+      {% set dead = sel and ch_state[sel.id][0] == 'dead' %}
+      {% set hi = sim and sim[0].pct >= warn_pct %}
+      {% if near or dead or sim %}
+      <details class="warnbox{{ ' is-warn' if near or dead or hi else '' }}">
+        <summary>
+          <span class="wb-badges">
+            {% if dead %}<span class="tag tag-bad"><svg class="i" aria-hidden="true"><use href="#i-xsq"/></svg>토큰 만료</span>{% endif %}
+            {% if near %}<span class="tag tag-warn"><svg class="i" aria-hidden="true"><use href="#i-tri"/></svg>비슷한 영상</span>{% endif %}
+            {% if sim %}<span class="tag {{ 'tag-warn' if hi else 'tag-soft' }}">{% if hi %}<svg class="i" aria-hidden="true"><use href="#i-tri"/></svg>{% endif %}닮음 {{ sim[0].pct }}%</span>{% endif %}
+          </span>
+          <span class="wb-more">자세히<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span>
+        </summary>
+        <div class="wb-body">
+          {% if dead %}<p class="wb-p"><b>{{ sel.title }} 토큰 만료.</b> 다시 인증해야 올라감. <a href="/settings">설정</a></p>{% endif %}
+          {% if near %}<p class="wb-p"><b>비슷한 영상 있음.</b> <a href="/item/{{ quote(it.near_dup_of) }}">{{ it.near_dup_of }}</a>과 프레임 지문 거리 {{ it.near_dup_dist }}. 같은 영상을 두 채널에 올리면 스팸 정책에 걸림.</p>{% endif %}
+          {% if sim %}
+          <section class="simbox{{ ' is-warn' if hi else '' }}" aria-labelledby="sim-h">
+            <p class="simbox-h"><b id="sim-h">{{ '최근 편과 많이 닮음' if hi else '최근 10편과 닮은 정도' }}</b><span class="muted num">기준 {{ warn_pct }}%</span></p>
+            {% if hi %}<p class="simbox-t">같은 이야기가 반복되면 시청자가 넘김. 경고일 뿐 수락은 그대로 됨.</p>{% endif %}
+            <ol class="sim-list">
+              {% for s in sim %}
+              <li class="{{ 'over' if s.pct >= warn_pct else '' }}">
+                <a href="/item/{{ quote(s.id) }}" class="sim-t">{{ s.title }}</a><b class="num sim-pct">{{ s.pct }}%</b>
+                <span class="bar-track" aria-hidden="true"><i class="w{{ (s.pct / 10)|round|int }}"></i></span>
+                <span class="muted sim-parts">제목·요약 {{ s.text_pct if s.text_pct is not none else '-' }}%, 프레임 {{ s.frame_pct if s.frame_pct is not none else '-' }}%</span>
+              </li>
+              {% endfor %}
+            </ol>
+          </section>
+          {% endif %}
+        </div>
+      </details>
+      {% endif %}
+
+      {# 진행·결과 #}
+      {% if it.state not in ('pending', 'duplicate', 'rejected', 'redo') %}
+      {% set steps = ['수락', '업로드', '유튜브 처리', '예약됨' if it.publish_mode == 'schedule' else '공개'] %}
+      {% set cur = {'approved':1,'uploading':1,'blocked_auth':1,'failed':1,'uploaded':4,'scheduled':4,'queued':0}.get(it.state, 0) %}
+      <section class="box progress-card" data-poll="{{ '/item/' ~ q ~ '/status.json' if it.state in ('approved','uploading') else '' }}" data-state="{{ it.state }}" aria-live="polite">
+        <ol class="steps">
+          {% for s in steps %}<li class="{{ 'done' if loop.index0 < cur else ('now' if loop.index0 == cur else '') }}{{ ' bad' if loop.index0 == cur and it.state in ('failed','blocked_auth') else '' }}"><span>{{ s }}</span></li>{% endfor %}
+        </ol>
+        {% if it.state == 'queued' %}
+        <p class="prog-done">채널 줄에서 기다리는 중. <span class="num">{{ fmt(it.publish_at_utc) }}</span> 공개 예정. <a href="/schedule">일정에서 순서 바꾸기</a></p>
+        {% elif it.state in ('approved', 'uploading') %}
+        <div class="prog-row"><progress id="prog" max="100" value="{{ pct }}" aria-label="업로드 진행률">{{ pct }}%</progress><span class="num" id="prog-pct">{{ pct }}%</span></div>
+        <p class="prog-note" id="prog-note">{{ it.error or ('워커가 집기를 기다리는 중' if it.state == 'approved' else '올리는 중') }}</p>
+        {% elif it.state in ('uploaded', 'scheduled') %}
+        <p class="prog-done">
+          <b>{{ ch_by_id.get(it.channel).title if ch_by_id.get(it.channel) else it.channel }}</b>에
+          {% if it.state == 'scheduled' %}<span class="num">{{ fmt(it.publish_at_utc) }}</span> 예약 공개{% else %}공개로 올라감{% endif %}
+        </p>
+        <p class="prog-links">
+          <span class="code">{{ it.youtube_video_id }}</span>
+          {% if it.youtube_video_id and not it.youtube_video_id.startswith('FAKE') %}<a href="https://studio.youtube.com/video/{{ it.youtube_video_id }}/edit" target="_blank" rel="noopener">유튜브 스튜디오<svg class="i" aria-hidden="true"><use href="#i-ext"/></svg></a>
+          {% else %}<span class="muted">가짜 업로더 결과</span>{% endif %}
+        </p>
+        {% if ig %}
+        <div class="xpost xp-{{ {'done':'ok','failed':'bad','blocked_auth':'bad','cancelled':'off'}.get(ig.state, 'wait') }}">
+          <p class="xpost-h"><b>인스타 릴스</b><span class="xpost-st">{{ ig_label.get(ig.state, ig.state) }}</span></p>
+          {% if ig.state == 'ready' and ig.next_try_at %}<p class="muted num">{{ fmt(ig.next_try_at) }}에 시작</p>{% endif %}
+          {% if ig.remote_id %}<p class="muted"><span class="code">{{ ig.remote_id }}</span>{% if ig.remote_id.startswith('FAKE') %} (가짜 인스타 결과){% endif %}</p>{% endif %}
+          {% if ig.error %}<p class="xpost-err">{{ ig.error }}</p>{% endif %}
+          {% if ig.state in ('failed', 'blocked_auth') %}
+          <form method="post" action="/item/{{ q }}/ig"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn btn-sm">인스타 다시 시도</button></form>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% if in_bundle %}<p class="muted small">틱톡 묶음 <a href="/bundles" class="code">{{ in_bundle }}</a>에 들어감</p>{% endif %}
+        <div class="stat-box">
+          <h3 class="sub-h">공개 뒤 성과</h3>
+          {% if st.no_scope %}
+          <p class="muted"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg> 통계 권한 없음. 토큰에 youtube.readonly 범위가 없어 건너뜀</p>
+          {% else %}
+          <table class="stat-t">
+            <thead><tr><th scope="col"><span class="sr">시점</span></th><th scope="col">조회수</th><th scope="col">좋아요</th><th scope="col">댓글</th></tr></thead>
+            <tbody>
+              {% for stage in ('24h', '72h') %}{% set r = st.get(stage) %}
+              <tr><th scope="row">{{ stage }}</th>
+                {% if r and r.status == 'ok' %}<td class="num">{{ num(r.views) }}</td><td class="num">{{ num(r.likes) }}</td><td class="num">{{ num(r.comments) }}</td>
+                {% elif r %}<td colspan="3" class="muted">못 가져옴, 다시 시도 중</td>
+                {% else %}<td colspan="3" class="muted"><span class="num">{{ fmt(st_next.get(stage)) }}</span>에 가져옴</td>{% endif %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% endif %}
+        </div>
+        {% else %}
+        <p class="prog-fail"><b>{{ label[it.state] }}</b> {{ it.error or '' }}</p>
+        {% if jb %}<p class="muted num small">시도 {{ jb.attempts }}번{% if jb.last_error %}, 마지막 오류: {{ jb.last_error }}{% endif %}</p>{% endif %}
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {% if editable %}
+      <form method="post" action="/item/{{ q }}" class="edit" id="edit-form" novalidate
+            data-channels='{{ ch_json }}' data-state="{{ it.state }}" data-qslot='{{ qslot|tojson }}'>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="nonce" value="{{ nonce }}">
+        {% if is_p %}<input type="hidden" name="flow" value="1">{% endif %}
+
+        {% if suggestion %}
+        <div class="suggest" role="alert">
+          <p><b>다음 빈 시간</b><span class="num big">{{ fmt(suggestion) }}</span></p>
+          <input type="hidden" name="suggested_at" value="{{ suggestion.isoformat() }}">
+          <button type="submit" name="action" value="use_suggestion" class="btn btn-primary">이 시간으로 바꾸기</button>
+        </div>
+        {% endif %}
+
+        <fieldset class="field">
+          <legend>채널 {% if auto %}<span class="auto-note">자동 · {{ auto }}</span>{% endif %}</legend>
+          <div class="ch-pick" role="radiogroup">
+            {% for ch in chans %}{% set cst = ch_state[ch.id] %}
+            <label class="ch-opt" title="{{ ch.pitch }}">
+              <input type="radio" name="channel" value="{{ ch.id }}" {% if f.channel == ch.id %}checked{% endif %}>
+              <span class="ch-card"><b>{{ ch.title }}</b><span class="ch-pitch">{{ ch.pitch }}</span>{% if cst[0] in ('dead', 'warn') %}<span class="tone-{{ cst[0] }} ch-tok"><svg class="i" aria-hidden="true"><use href="#{{ 'i-xsq' if cst[0] == 'dead' else 'i-tri' }}"/></svg>{{ cst[1] }}</span>{% endif %}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <label for="f-title">제목</label>
+          <input id="f-title" name="title" type="text" value="{{ f.title }}" maxlength="100" required autocomplete="off" data-count="100" data-soft="60" aria-describedby="c-title">
+          <p class="hint"><span>권장 60자 이하</span><span class="num counter" id="c-title" aria-live="polite"></span></p>
+        </div>
+
+        <details class="fold" id="when-fold" {% if when_open %}open{% endif %}>
+          <summary><span class="fold-h">{{ '시각 직접 정하기' if is_p else '공개 시각' }}</span><span class="fold-sub muted">{{ '기본은 채널 줄의 다음 빈 시간' if is_p else '' }}</span><svg class="i fold-chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+          <div class="fold-body">
+            <div class="seg" role="radiogroup" aria-label="공개 방식">
+              <label><input type="radio" name="mode" value="schedule" {% if f.mode != 'now' %}checked{% endif %}><span>예약</span></label>
+              <label><input type="radio" name="mode" value="now" {% if f.mode == 'now' %}checked{% endif %}><span>바로 공개</span></label>
+            </div>
+            <div class="when" id="when">
+              <label for="f-at" class="sr">예약 시각 (한국 시간)</label>
+              <input id="f-at" name="publish_at" type="datetime-local" value="{{ f.publish_at }}" step="300">
+              <span class="tz">KST</span>
+            </div>
+            <div class="quick" id="quick" data-per-channel='{{ quick.per_channel|tojson }}'>
+              <button type="button" class="btn btn-sm" data-at="{{ quick.tonight }}" {% if not quick.tonight %}disabled title="이미 지남"{% endif %}>오늘 저녁 7시</button>
+              <button type="button" class="btn btn-sm" data-at="{{ quick.tomorrow }}">내일 아침 8시</button>
+              <button type="button" class="btn btn-sm" id="quick-ch" data-at="{{ quick.per_channel.get(f.channel, '') }}">채널 기본 시각</button>
+              <a class="btn btn-sm" href="/calendar?item={{ q }}"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>달력에서 고르기</a>
+            </div>
+            <p class="hint"><span>지금부터 30분 뒤 이후만 가능. 이 칸을 닫으면 다시 채널 줄 맨 뒤로</span></p>
+          </div>
+        </details>
+
+        {% set et = errors|join(' ') %}{% set long_err = '설명' in et or '태그' in et %}
+        <details class="fold" id="fold-text" {% if long_err %}open{% endif %}>
+          <summary><span class="fold-h">설명·태그·질문 댓글</span><span class="fold-sub muted" id="fold-text-sub">{{ '태그 ' ~ (f.tags.split(',')|select|list|length) ~ '개' if f.tags else '채널 기본값' }}{{ ', 댓글 있음' if f.pinned_comment else '' }}</span><svg class="i fold-chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+          <div class="fold-body">
+            <div class="field">
+              <label for="f-desc">설명</label>
+              <textarea id="f-desc" name="description" rows="5" data-bytes="5000" aria-describedby="c-desc">{{ f.description }}</textarea>
+              <p class="hint"><span>AI 채널이면 끝에 AI 안내 한 줄이 자동으로 붙음</span><span class="num counter" id="c-desc" aria-live="polite"></span></p>
+            </div>
+            <div class="field">
+              <label for="f-tags">태그</label>
+              <input id="f-tags" name="tags" type="text" value="{{ f.tags }}" autocomplete="off" data-tags="500" aria-describedby="c-tags">
+              <div class="chips" id="tag-chips" aria-hidden="true"></div>
+              <p class="hint"><span>쉼표로 나눔</span><span class="num counter" id="c-tags" aria-live="polite"></span></p>
+            </div>
+            <div class="field">
+              <label for="f-cmt">참여 질문 댓글</label>
+              <input id="f-cmt" name="pinned_comment" type="text" value="{{ f.pinned_comment }}" maxlength="500" autocomplete="off">
+              <p class="hint"><span>공개되면 채널 이름으로 자동으로 닮. 고정은 앱에서 댓글을 길게 눌러서. 비우면 안 닮</span></p>
+            </div>
+          </div>
+        </details>
+
+        <details class="fold">
+          <summary><span class="fold-h">고정 값</span><span class="fold-sub muted">AI 표시·카테고리·언어</span><svg class="i fold-chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+          <div class="fold-body">
+          {% set cat_name = {'15': 'Pets & Animals', '24': 'Entertainment', '20': 'Gaming', '22': 'People & Blogs', '23': 'Comedy'} %}
+          {% for ch in chans %}{% set cc = ch_cfg[ch.id] %}
+          <dl class="fixed" data-for-ch="{{ ch.id }}" {% if f.channel != ch.id %}hidden{% endif %}>
+            <div><dt>AI 합성 표시</dt><dd>{{ '켬' if cc.synthetic else '끔' }}</dd></div>
+            <div><dt>자막(CC)</dt><dd>{% if it.captions_json %}{{ it.captions_json|replace('"','')|replace('[','')|replace(']','') }}{% if it.captions_state %} ({{ {'done':'올림','no_scope':'권한 없음','failed':'실패'}.get(it.captions_state, it.captions_state) }}){% endif %}{% else %}없음{% endif %}</dd></div>
+            <div><dt>질문 댓글</dt><dd>{{ {'done':'달았음(앱에서 고정)','no_scope':'권한 없음','failed':'실패'}.get(it.comment_state, '공개 뒤 자동') if it.pinned_comment else '없음' }}</dd></div>
+            <div><dt>유료 광고 포함</dt><dd>{{ '켬 (광고 편)' if it.paid_promo else '아님' }}</dd></div>
+            <div><dt>아동용</dt><dd>아님</dd></div>
+            <div><dt>카테고리</dt><dd>{{ cat_name.get(ch.category_id, ch.category_id) }}</dd></div>
+            <div><dt>언어</dt><dd>{{ {'en': '영어', 'ko': '한국어'}.get(cc.language, cc.language) }}</dd></div>
+          </dl>
+          {% endfor %}
+          {% if not f.channel %}<p class="hint" data-for-ch=""><span>채널을 고르면 정해짐</span></p>{% endif %}
+          <p class="hint"><span>설정 파일(hub_config.json)에서 정하는 값. 여기서는 못 바꿈</span></p>
+          </div>
+        </details>
+
+        {% if it.state == 'pending' %}
+        {% for ch in chans %}{% if ch_cfg[ch.id].instagram %}
+        <label class="ig-check" data-for-ch="{{ ch.id }}" {% if f.channel != ch.id %}hidden{% endif %}>
+          <input type="checkbox" name="ig" value="1" {% if f.channel == ch.id %}checked{% else %}disabled{% endif %}>
+          <span><b>인스타 릴스에도 올리기</b><small class="muted">유튜브가 공개되는 시각에 같은 영상을 릴스로 게시</small></span>
+        </label>
+        {% endif %}{% endfor %}
+        {% endif %}
+
+
+        <dialog class="sheet" id="reject-sheet" aria-labelledby="rj-h">
+          <div class="sheet-in">
+            <h2 id="rj-h">거절 사유</h2>
+            <p class="sheet-t">하나를 누르면 바로 거절하고 다음 영상으로 감</p>
+            <label for="rj-memo" class="sr">메모 한 줄</label>
+            <input id="rj-memo" name="memo" type="text" maxlength="200" autocomplete="off" placeholder="메모 한 줄 (선택, 먼저 쓰고 사유 누르기)">
+            <div class="rchips" role="group" aria-labelledby="rj-h">
+              {% for code, lab in reasons.items() %}
+              <button type="submit" name="action" value="reject" class="rchip" data-reason="{{ code }}" formnovalidate>{{ lab }}</button>
+              {% endfor %}
+            </div>
+            <div class="sheet-btns sheet-btns-1">
+              <button type="button" class="btn" id="rj-cancel">취소</button>
+            </div>
+          </div>
+        </dialog>
+      </form>
+      {% else %}
+      {% if it.state == 'redo' and redo %}
+      <section class="box" aria-labelledby="redo-h">
+        <h3 class="sub-h" id="redo-h">다시 뽑기 요청 <span class="num muted">{{ fmt(it.decided_at) }}</span></h3>
+        <ul class="redo-list">{% for c in redo.cuts %}<li><span class="code">{{ '%02d'|format(c.no) }}</span><b>{{ '구간 ' ~ c.no if c.approx else c.id }}</b><span class="muted">{{ c.reason or '사유 없음' }}</span></li>{% endfor %}</ul>
+        <p class="muted small">PC가 <code>upload/pull_redo.py</code>로 가져감. 되돌리려면 <a href="/archive?f=redo">기록</a></p>
+      </section>
+      {% endif %}
+      {% if it.state == 'rejected' and rejection %}
+      <section class="box" aria-label="거절 사유">
+        <h3 class="sub-h">거절 사유</h3>
+        <p class="rtags">{% for r in rejection.reasons %}<span class="tag tag-soft">{{ reasons.get(r, r) }}</span>{% endfor %}</p>
+        {% if rejection.memo %}<p class="fb-memo">{{ rejection.memo }}</p>{% endif %}
+      </section>
+      {% endif %}
+      <dl class="summary">
+        <div><dt>제목</dt><dd>{{ it.title }}</dd></div>
+        <div><dt>채널</dt><dd>{{ ch_by_id.get(it.channel).title if ch_by_id.get(it.channel) else '-' }}</dd></div>
+        <div><dt>공개</dt><dd class="num">{{ fmt(it.publish_at_utc) ~ ' 예약' if it.publish_mode == 'schedule' and it.publish_at_utc else '바로 공개' }}</dd></div>
+        <div><dt>결정</dt><dd class="num">{{ fmt(it.decided_at) or '-' }}</dd></div>
+      </dl>
+    
+      {% endif %}
+
+      {% if it.state == 'pending' and cut_list %}
+      <details class="fold cuts" id="cuts">
+        <summary><span class="fold-h">컷 {{ cut_list|length }}개 · 이 컷만 다시</span><span class="fold-sub muted">{{ '균등 구간' if cut_list[0].approx else '컷 정보' }}</span><svg class="i fold-chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <div class="fold-body">
+        {% if cut_list[0].approx %}<p class="hint"><span>컷 정보가 없어 영상을 {{ cut_list|length }}등분한 구간으로 보여 줌</span></p>{% endif %}
+        <form method="post" action="/item/{{ q }}/redo" class="cut-form" id="redo-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="nonce" value="{{ redo_nonce }}"><input type="hidden" name="flow" value="1">
+          <ol class="cut-list">
+            {% for c in cut_list %}
+            <li class="cut">
+              <button type="button" class="cut-thumb" data-seek="{{ c.start }}" aria-label="{{ c.id }} 장면부터 재생"><img src="/media/{{ q }}/cut/{{ c.no }}.jpg" alt="" loading="lazy" width="54" height="96"><span class="dur num">{{ mmss(c.start) }}</span></button>
+              <div class="cut-body">
+                <p class="cut-top"><b class="cut-name">{{ '구간 ' ~ c.no if c.approx else c.id }}</b><span class="num muted">{{ mmss(c.start) }}–{{ mmss(c.end) }}</span></p>
+                <label class="cut-check"><input type="checkbox" name="cut" value="{{ c.no }}"><span>다시 뽑기</span></label>
+                <input class="cut-reason" type="text" name="reason_{{ c.no }}" maxlength="200" autocomplete="off" placeholder="사유 한 줄" aria-label="{{ c.id }} 다시 뽑을 사유">
+              </div>
+            </li>
+            {% endfor %}
+          </ol>
+          <button class="btn btn-block" type="submit">고른 컷 다시 뽑기 요청</button>
+          <p class="hint"><span>보내면 대기에서 빠지고, PC가 요청을 가져가 그 컷만 다시 만듦</span></p>
+        </form>
+        </div>
+      </details>
+      {% endif %}
+  
+    </div>
+
+    {% if editable %}
+    {% set near = it.near_dup_of and is_p %}
+    <div class="decide" id="bar">
+      {% if near %}
+      <label class="confirm-check"><input type="checkbox" name="near_ok" value="1" form="edit-form" {% if f.near_ok %}checked{% endif %}><span>{{ it.near_dup_of }}과 다른 영상임을 확인함 (체크해야 올라감)</span></label>
+      {% endif %}
+      <div class="decide-btns">
+        <button type="submit" form="edit-form" name="action" value="reject" class="btn btn-no" formnovalidate>거절</button>
+        {% if is_p %}
+        <button type="submit" form="edit-form" name="action" value="{{ 'accept' if when_open else 'queue' }}" class="btn btn-go" id="accept">
+          <span class="go-l">올리기</span><span class="go-sub" id="go-sub">{% if when_open %}{{ '바로 공개' if f.mode == 'now' else '예약 ' ~ f.publish_at|replace('T', ' ') }}{% else %}줄 다음 빈 시간 {{ qslot.get(f.channel, '') }}{% endif %}{% if sel %} · {{ sel.title }}{% endif %}</span></button>
+        {% else %}
+        <button type="submit" form="edit-form" name="action" value="retry" class="btn btn-go" id="accept"><span class="go-l">다시 올리기</span><span class="go-sub">{{ sel.title if sel else '' }}</span></button>
+        {% endif %}
+      </div>
+      <p class="decide-sub">
+        <span class="autosave muted" id="autosave" aria-live="polite">고친 내용은 자동으로 임시 저장됨</span>
+        {% if is_p %}<button type="submit" form="edit-form" name="action" value="queue" class="linkbtn" id="q-btn" formnovalidate>줄에 넣기</button>{% endif %}
+      </p>
+    </div>
+    {% elif it.state == 'duplicate' %}
+    <form method="post" action="/item/{{ q }}" class="decide">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="nonce" value="{{ nonce }}"><input type="hidden" name="flow" value="1">
+      <div class="decide-btns decide-1"><button type="submit" name="action" value="reject" class="btn btn-no">거절하고 다음</button></div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheet-h">
+  <form method="dialog" class="sheet-in">
+    <p class="sheet-k">바로 공개</p>
+    <h2 id="sheet-h">-</h2>
+    <p class="sheet-t" id="sheet-t"></p>
+    <div class="sheet-btns">
+      <button value="cancel" class="btn">취소</button>
+      <button value="ok" class="btn btn-primary" id="sheet-ok" autofocus>확인하고 올리기</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

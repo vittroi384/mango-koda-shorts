@@ -1,0 +1,39 @@
+"""자동 검사: 장면 그림과 컷 영상(프레임 묶음)을 언어 모델에 보여 판정하고, 떨어진 것만 사유와 함께 돌려준다.
+
+공개판: 이 파일은 윤곽만 있습니다. 지시문·규칙·그래프 설정이 들어 있는 본문은 비공개입니다."""
+
+def label(im, text):
+    ...
+
+def sheet(rows, path):
+    ...
+
+def claude(text, schema, cwd, what):
+    ...
+
+def ask(text, files):
+    ...
+
+def st_line(s, k):
+    ...
+
+def talk_cut(ep_dir, s):
+    ...
+
+def start_of(ep, ep_dir, s):
+    ...
+
+def used_part(d, s, fr, talk):
+    ...
+
+def cast_refs(ep):
+    ...
+
+def check(slug, kind):
+    ...
+
+def fix(slug, kind, sid, problems):
+    ...
+
+def final(slug):
+    ...

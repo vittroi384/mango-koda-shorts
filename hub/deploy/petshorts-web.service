@@ -1,0 +1,20 @@
+# /etc/systemd/system/petshorts-web.service  (예시, 아직 설치 안 함)
+[Unit]
+Description=pet-shorts 승인 웹 (127.0.0.1:8090)
+After=network-online.target
+
+[Service]
+User=petshorts
+WorkingDirectory=/home/petshorts/pet-shorts-hub/app
+EnvironmentFile=/home/petshorts/.config/petshorts/hub.env
+ExecStart=/home/petshorts/pet-shorts-hub/app/hub/.venv/bin/python -m hub.web
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/petshorts/pet-shorts-hub/data /home/petshorts/.config/petshorts
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

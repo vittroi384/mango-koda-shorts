@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_m.html" import chip %}
+{% block title %}검수 끝{% endblock %}
+{% block main %}
+<section class="done" aria-labelledby="done-h">
+  <svg class="done-ic" aria-hidden="true"><use href="#i-check"/></svg>
+  <h1 id="done-h" class="page-h">다 했음</h1>
+  <p class="done-sum">오늘
+    <b class="num">{{ done.get('queue', 0) }}</b>편 줄에 넣음,
+    <b class="num">{{ done.get('accept', 0) }}</b>편 바로 올림,
+    <b class="num">{{ done.get('reject', 0) }}</b>편 거절{% if done.get('redo') %}, <b class="num">{{ done.redo }}</b>편 다시 뽑기{% endif %}</p>
+  {% if n_review %}
+  <a class="btn btn-go btn-hero" href="/review/next"><span class="go-l">남은 {{ n_review }}편 이어서</span></a>
+  {% elif busy %}
+  <p class="muted">PC가 만드는 중 <span class="num">{{ pc.k }}/{{ pc.n }}편째</span>. 완성되면 홈에 검수 버튼이 뜸</p>
+  {% else %}
+  <form method="post" action="/produce" class="hero-form"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-go btn-hero" name="n" value="3"><span class="go-l">3편 더 만들기</span><span class="go-sub">PC가 30초 안에 가져감{% if pc and not pc.online %} (지금 PC 꺼짐){% endif %}</span></button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="box done-next" aria-labelledby="h-next">
+  <div class="box-row"><h2 id="h-next" class="box-h">다음 공개</h2><a href="/schedule" class="box-link">일정<svg class="i" aria-hidden="true"><use href="#i-next"/></svg></a></div>
+  <ul class="lanes-mini">
+    {% for l in lanes %}{% set s = l.s %}
+    <li>
+      <p class="lm-ch"><b>{{ l.ch.title }}</b><span class="num {{ 'tone-warn' if s.low and s.count else 'muted' }}">{% if s.count %}줄 {{ s.count }}편 · 약 {{ '%.1f'|format(s.days) }}일치{% else %}줄 비었음{% endif %}</span></p>
+      {% if l.next %}{% set x = l.next %}
+      <p class="lm-next"><span class="num lm-t">{{ fmt(x.t) if x.t else '시각 미정' }}</span><a href="/item/{{ quote(x.it.id) }}" class="lm-title">{{ x.it.title or x.it.id }}</a>{% if not x.queued %}{{ chip(x.it.state, label) }}{% endif %}</p>
+      {% else %}<p class="lm-next muted">잡힌 공개 없음</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+<p class="done-links"><a href="/">홈으로</a> · <a href="/archive">기록 보기</a></p>
+{% endblock %}
