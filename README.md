@@ -42,31 +42,48 @@
 
 ## 아키텍처
 
+![시스템 구성도](docs/diagrams/01-system.png)
+
+- **PC** — 연결 프로그램(`upload/pc_agent.py`)이 30초마다 허브의 제작 요청을 읽고 하루 실행(`pipeline/daily.py -n N`)을 켭니다. 대본 → 장면 그림 → 그림 검사 → 컷 영상 → 컷 검사 → 마무리 → 합치기 → 최종 검토 → 더빙까지 한 편씩 만들고, 끝난 편을 허브로 보냅니다.
+- **승인 허브** — web(FastAPI 화면)과 worker(30초 루프)가 SQLite(WAL) 하나를 같이 씁니다. 받은 편은 사람이 폰에서 검수하고, 워커가 예약 업로드 · 자막 · 고정 댓글 · 조회수 · 인스타 릴스 · 틱톡 묶음을 처리합니다.
+- **둘 사이** — 파일만 주고받습니다(제작 요청, PC 상태, 완성본, 되먹임). 허브는 PC 를 직접 부르지 않습니다.
+
+| 문서 | 내용 |
+|---|---|
+| [구조 설명](docs/architecture.md) | 프로세스 · 배포, PC↔허브 파일, 화면 · 요청 목록, 상태 전이, 데이터 모델, 제작 단계, 되먹임, 외부 서비스, 알려진 틈 |
+| [ERD](docs/diagrams/02-erd.png) | hub.db 13개 표와 관계 |
+| [제작 흐름](docs/diagrams/03-pipeline.png) | 한 편이 만들어지는 단계, 검사 · 다시 하기 · 보류 · 이어 하기 |
+| [화면 흐름도](docs/diagrams/04-screen-flow.png) | 허브 화면 H-00~H-08 과 버튼 |
+| [상태 전이](docs/diagrams/05-states.png) | 편 상태 11가지, 업로드 다시 시도, 인스타 · 틱톡 상태 |
+
+## 흐름도
+
 ```mermaid
-flowchart LR
-  subgraph PC["PC (RTX 5060 8GB, 램 31GB)"]
-    R[유행 수집<br/>YouTube API] --> W[대본·콘티<br/>LLM + JSON 스키마]
-    W --> G[장면 그림<br/>이미지 편집 모델]
-    G --> C1{그림 검사<br/>LLM 비전}
-    C1 -- 떨어진 그림만 --> G
-    C1 --> T[대사 음성<br/>TTS, CPU]
-    T --> V[컷 영상<br/>영상 모델 + 대사 음성]
-    V --> C2{컷 검사}
-    C2 -- 떨어진 컷만 --> V
-    C2 --> B[합치기<br/>자막·음악·음량]
-    B --> J[평가<br/>맞대결 판정]
-    A[PC 연결 프로그램]
+sequenceDiagram
+  actor U as 사람(폰)
+  participant H as 승인 허브(web · worker)
+  participant A as PC 연결 프로그램
+  participant D as 하루 실행(PC)
+  participant Y as YouTube
+  participant I as Instagram
+  U->>H: N편 만들기(POST /produce)
+  H-->>A: produce/request.json
+  A->>D: daily.py -n N (남은 램 12GB 이상, Docker 꺼짐)
+  loop 30초마다
+    A-->>H: pcstatus.json(진행 k/n · 단계)
   end
-  subgraph HUB["승인 허브 (FastAPI + SQLite)"]
-    I[ingest] --> Q[대기 목록 / 재고 줄]
-    Q --> U[워커: 예약 업로드]
-    U --> E[자막·댓글]
-    U --> S[조회수·구독 비율]
-    S --> F[되먹임 파일]
-  end
-  A -- 완성본 push --> I
-  HUB -- 제작 요청 --> A
-  F -- 조회수·거절 사유 --> W
+  D->>D: 대본 → 그림 → 검사 → 영상 → 검사 → 합치기 → 최종 검토
+  D->>A: 완성 영상 mp4 + 메타 json
+  A->>H: push.py(.part 로 보내고 이름 바꾸기)
+  H->>H: ingest(sha256 · 미리보기 · dHash) → 대기
+  H-->>U: ntfy "대기 N건"
+  U->>H: 검수(올리기 / 줄에 넣기 / 거절 / 컷 다시 뽑기)
+  H->>Y: videos.insert(예약: 비공개 + publishAt)
+  Y-->>Y: 공개 시각에 공개
+  H->>Y: 자막 · 고정 댓글 글
+  H->>I: 공개 뒤 릴스(서명 링크)
+  H-->>U: 틱톡 묶음 준비(사람이 올림)
+  H-->>D: feedback/*.json(조회수 · 거절 사유) → 다음 대본
 ```
 
 ## 주요 특징
@@ -115,6 +132,7 @@ flowchart LR
 | `pipeline/` | 합치기(`build.py`), 목소리(`tts.py`), 모음집(`longform.py`), 지표 계산 | 전체 |
 | `pipeline/` | 대본·검사·생성·하루 실행(`writer`, `checker`, `gen`, `daily`, `dub`, `sfx_sync`) | 윤곽만 |
 | `research/` | YouTube Data API 수집(쿼터 기록 포함) | 일부 |
+| `docs/` | 구조 설명(`architecture.md`), 구조 그림 5장(`diagrams/`) | 생성 쪽은 단계만 |
 | `docs/adr/` | 결정 기록 16개 | 규칙 값은 뺌 |
 
 ## 보안·운영
