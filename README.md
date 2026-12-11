@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo.png" width="360" alt="Mango & Koda 로고"></p>
+
 # Mango & Koda — AI 반려동물 쇼츠 자동 제작·승인·업로드 파이프라인
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
