@@ -4,7 +4,7 @@
 {% block main %}
 <section class="done" aria-labelledby="done-h">
   <svg class="done-ic" aria-hidden="true"><use href="#i-check"/></svg>
-  <h1 id="done-h" class="page-h">다 했음</h1>
+  <h1 id="done-h" class="page-h">{{ '목록 끝까지 봤음' if n_review else '다 했음' }}</h1>
   <p class="done-sum">오늘
     <b class="num">{{ done.get('queue', 0) }}</b>편 줄에 넣음,
     <b class="num">{{ done.get('accept', 0) }}</b>편 바로 올림,

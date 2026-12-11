@@ -31,7 +31,7 @@
 <ul class="cards">
   {% for it in rows %}{{ card(it, label, fmt, sim=sims.get(it.id), warn=warn_pct, sel=true) }}{% endfor %}
 </ul>
-<p class="muted small list-foot">썸네일에 마우스를 올리면 미리보기가 재생됨. 비슷한 영상 경고가 있는 편은 한꺼번에 줄에 넣지 않음(열어서 확인)</p>
+<p class="muted small list-foot"><span class="hover-only">썸네일에 마우스를 올리면 미리보기가 재생됨. </span>비슷한 영상 경고가 있는 편은 한꺼번에 줄에 넣지 않음(열어서 확인)</p>
 {% else %}
 {{ empty('검수할 영상이 없음', 'PC에서 완성본을 보내면 30초 안에 여기에 뜸.', '/#make', '새로 만들기') }}
 {% endif %}

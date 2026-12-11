@@ -14,7 +14,7 @@
 </div>
 
 {% if view == 'line' %}
-<p class="lede muted">[줄에 넣기]한 영상은 채널 간격대로 자동 예약되고, 공개 {{ ahead_h }}시간 전에 유튜브로 올라감. 손으로 시각을 정한 영상도 같은 줄에 보임.</p>
+<p class="lede muted">검수에서 [올리기]한 영상은 채널 간격대로 자동 예약되고, 공개 {{ ahead_h }}시간 전에 유튜브로 올라감. 손으로 시각을 정한 영상도 같은 줄에 보임.</p>
 <div class="lanes">
   {% for l in lanes %}{% set s = l.s %}{% set ch = l.ch %}
   <section class="lane box" aria-labelledby="ln-{{ ch.id }}">
@@ -25,7 +25,7 @@
     {% if s.count and s.low %}<p class="note-warn small">재고가 {{ low_h }}시간 밑. <a href="/#make">더 만들기</a></p>{% endif %}
 
     <details class="fold rule-fold">
-      <summary><span class="fold-h">{{ s.interval|int }}시간 간격, {{ s.anchor }} 시작</span><span class="fold-sub muted">바꾸기</span><svg class="i fold-chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <summary><span class="fold-h">{{ s.interval|int }}시간마다, {{ s.anchor }}부터</span><span class="fold-sub muted">바꾸기</span><svg class="i fold-chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
       <form method="post" action="/stock" class="stock-rule fold-body">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="channel" value="{{ ch.id }}"><input type="hidden" name="action" value="rule">
         <fieldset class="seg" aria-label="{{ ch.title }} 올리는 간격">
@@ -69,7 +69,7 @@
     {% else %}
     <div class="lane-empty">
       <p><b>잡힌 공개가 없음</b></p>
-      <p class="muted small">검수에서 영상을 열고 [줄에 넣기]를 누르면 여기에 차례로 쌓임.</p>
+      <p class="muted small">검수에서 <span class="nobr">[올리기]를</span> 누르면 여기에 차례로 쌓임.</p>
       <a class="btn btn-sm" href="/review">검수로 가기</a>
     </div>
     {% endif %}
@@ -92,7 +92,7 @@
   <ul class="cal-legend" aria-label="칸 표시">
     <li><i class="lg k-free"></i>빈 칸</li>
     <li><i class="lg k-cap"></i>하루 상한</li>
-    <li><i class="lg k-gap"></i>{{ '%g'|format(cal.gap_h) }}시간 간격</li>
+    <li><i class="lg k-gap"></i>간격 부족</li>
     <li><i class="lg k-past"></i>지남</li>
   </ul>
 </div>
@@ -123,6 +123,6 @@
   </section>
   {% endfor %}
 </div>
-<p class="muted small cal-foot">칸 하나 = 그 채널의 기본 예약 시각. 다른 시각은 검수 화면에서 직접 넣음. 규칙: {% if cap %}전체 하루 {{ cap }}편, {% endif %}같은 채널 {{ '%g'|format(cal.gap_h) }}시간 간격</p>
+<p class="muted small cal-foot">칸 하나 = 그 채널의 기본 예약 시각. 다른 시각은 검수 화면에서 직접 넣음. 규칙: {% if cap %}전체 하루 {{ cap }}편, {% endif %}같은 채널은 최소 {{ '%g'|format(cal.gap_h) }}시간 띄움</p>
 {% endif %}
 {% endblock %}

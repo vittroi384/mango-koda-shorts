@@ -22,19 +22,21 @@
 
 ## 결과물
 
-| 미리보기 | 한 편의 컷 |
+| 미리보기(첫 9초) | 한 편의 컷 14장 |
 |---|---|
-| ![미리보기](docs/images/preview.gif) | ![한 편의 컷 12장](docs/images/episode_frames.jpg) |
+| ![미리보기](docs/images/preview.gif) | ![한 편의 컷 14장](docs/images/episode_frames.jpg) |
 
-*자동 실행으로 만든 시험 편(14컷, 약 44초). 사람이 컷을 고르거나 손본 곳이 없습니다. 대사 음성을 먼저 만들고 그 소리에 맞춰 영상을 뽑아 입 모양을 맞췄습니다.*
+*12-11 새벽 자동 실행으로 만든 편 "The Squeak"(14컷, 약 44초). 사람이 컷을 고르거나 손본 곳이 없습니다. 대사 음성을 먼저 만들고 그 소리에 맞춰 영상을 뽑아 입 모양을 맞췄습니다.*
 
 <img src="docs/images/reference.jpg" width="240" alt="기준 그림">
 
 *편마다 처음 그리는 기준 그림. 뒤 컷의 그림은 이 그림을 참고로 넣어 캐릭터와 방을 유지합니다.*
 
-| 제작 페이지 | 재고 줄 | 승인 화면 |
+| 홈(PC): 검수 대기·제작·다음 공개 | 재고 줄(폰) | 승인 화면(폰) |
 |---|---|---|
-| ![제작](docs/images/hub_produce_wide.jpg) | ![재고](docs/images/hub_stock.jpg) | ![승인](docs/images/hub_item_bar.jpg) |
+| ![홈](docs/images/hub_produce_wide.jpg) | ![재고 줄](docs/images/hub_stock.jpg) | ![승인 화면](docs/images/hub_item_bar.jpg) |
+
+*최근 편 5개를 넣어 띄운 시험 허브(가짜 업로더). 폰에서는 아래 탭, PC 에서는 왼쪽 메뉴로 바뀝니다.*
 
 ## 아키텍처
 
